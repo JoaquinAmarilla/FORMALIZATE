@@ -23,7 +23,7 @@ export async function saveMyProfile(input: ProfileInput) {
     headline: input.headline?.trim() ?? "",
     location: input.location?.trim() ?? "",
     bio: input.bio?.trim() ?? "",
-    is_public: input.isPublic ?? true
+    is_public: input.isPublic ?? false
   });
   if (profileError) throw profileError;
 
