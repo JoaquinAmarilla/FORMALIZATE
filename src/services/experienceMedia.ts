@@ -56,6 +56,9 @@ export async function uploadExperiencePhoto(
   }
 
   const mimeType = asset.mimeType ?? "image/jpeg";
+  if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
+    throw new Error("Cada foto debe pesar 10 MB o menos.");
+  }
   if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
     throw new Error("La foto debe estar en formato JPG, PNG o WebP.");
   }
