@@ -141,7 +141,7 @@ create table public.applications (
   unique (opportunity_id, applicant_id)
 );
 
-create table public.references (
+create table public.work_references (
   id uuid primary key default gen_random_uuid(),
   worker_id uuid not null references public.profiles(id) on delete cascade,
   author_id uuid not null references public.profiles(id) on delete restrict,
@@ -168,7 +168,7 @@ create table public.audit_events (
 create index opportunities_search_idx on public.opportunities using gin (skills);
 create index opportunities_status_created_idx on public.opportunities (status, created_at desc);
 create index applications_opportunity_idx on public.applications (opportunity_id, created_at desc);
-create index references_worker_idx on public.references (worker_id, created_at desc);
+create index references_worker_idx on public.work_references (worker_id, created_at desc);
 create index profile_skills_profile_idx on public.profile_skills (profile_id);
 create index experiences_profile_idx on public.experiences (profile_id);
 
@@ -266,7 +266,7 @@ alter table public.organizations enable row level security;
 alter table public.organization_members enable row level security;
 alter table public.opportunities enable row level security;
 alter table public.applications enable row level security;
-alter table public.references enable row level security;
+alter table public.work_references enable row level security;
 alter table public.audit_events enable row level security;
 
 create policy "Public profiles are viewable; owners can view private profiles"
@@ -396,7 +396,7 @@ revoke update on public.applications from anon, authenticated;
 grant update (status) on public.applications to authenticated;
 
 create policy "References visible to author, worker, or public after acceptance"
-on public.references for select to anon, authenticated
+on public.work_references for select to anon, authenticated
 using (
   author_id = auth.uid()
   or worker_id = auth.uid()
@@ -404,14 +404,14 @@ using (
       and exists (select 1 from public.profiles p where p.id = worker_id and p.is_public))
 );
 create policy "A referee can issue a reference without prior approval"
-on public.references for insert to authenticated
+on public.work_references for insert to authenticated
 with check (author_id = auth.uid() and worker_id <> auth.uid());
 create policy "Only the referenced worker can accept or decline publication"
-on public.references for update to authenticated
+on public.work_references for update to authenticated
 using (worker_id = auth.uid())
 with check (worker_id = auth.uid() and (not public_profile_accepted or status = 'accepted'));
-revoke update on public.references from anon, authenticated;
-grant update (status, public_profile_accepted, responded_at) on public.references to authenticated;
+revoke update on public.work_references from anon, authenticated;
+grant update (status, public_profile_accepted, responded_at) on public.work_references to authenticated;
 
 -- Audit events are server-managed only; no direct client policies are created.
 
