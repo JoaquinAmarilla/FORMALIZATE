@@ -107,7 +107,7 @@ export function AppRoot() {
 
   return (
     <View style={styles.app}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="dark-content" />
       {screen === "welcome" ? (
         <WelcomeScreen name={name} setName={setName} headline={headline} setHeadline={setHeadline}
           activeRole={activeRole} setActiveRole={setActiveRole} onContinue={finishOnboarding} />
