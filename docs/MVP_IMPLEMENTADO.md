@@ -41,3 +41,8 @@ Los números telefónicos de demostración no son contactos reales.
 6. Implementar contacto seguro y gestión de postulaciones.
 7. Incorporar carga multimedia con límites, validación y almacenamiento.
 8. Agregar pruebas funcionales, de permisos y privacidad.
+
+
+## Entrega técnica
+
+Esta entrega se mantiene en la rama `feat/mvp-core-experience` y debe revisarse mediante pull request antes de integrarse en la rama de fundamentos.
