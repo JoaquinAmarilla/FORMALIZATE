@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - chore/mobile-app-foundation
+      - feat/mvp-core-experience
 
 permissions:
   contents: read
@@ -24,6 +25,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Instalar dependencias
         run: npm install
