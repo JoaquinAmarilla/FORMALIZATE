@@ -4,11 +4,11 @@ import {
   Alert, Linking, Pressable, ScrollView, StatusBar, StyleSheet,
   Text, TextInput, View
 } from "react-native";
-import { demoOpportunities, demoProfile } from "../data/demoData";
+import { demoCandidates, demoOpportunities, demoProfile } from "../data/demoData";
 import type { ActivityPost, Opportunity, OpportunityType, ProfessionalProfile, UserRole } from "../domain/types";
 import { colors } from "../theme";
 
-type Screen = "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications";
+type Screen = "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications" | "directory";
 type OpportunityFilter = "all" | "employment" | "service";
 
 const roleLabels: Record<UserRole, string> = {
@@ -24,6 +24,7 @@ export function AppRoot() {
   const [filter, setFilter] = useState<OpportunityFilter>("all");
   const [opportunities, setOpportunities] = useState<Opportunity[]>(demoOpportunities);
   const [applications, setApplications] = useState<string[]>([]);
+  const [candidateSearch, setCandidateSearch] = useState("");
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
   const [postText, setPostText] = useState("");
@@ -128,6 +129,7 @@ export function AppRoot() {
             {screen === "home" && <HomeScreen profile={profile} opportunities={opportunities} applications={applications} onNavigate={navigate} />}
             {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
+            {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
             {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
@@ -210,6 +212,33 @@ function OpportunitiesScreen({ opportunities, filter, setFilter, applications, o
   </View>;
 }
 
+
+
+function DirectoryScreen({ query, setQuery, onContact }: { query: string; setQuery: (value: string) => void; onContact: (phone: string, message: string) => void }) {
+  const normalized = query.trim().toLocaleLowerCase();
+  const candidates = demoCandidates.filter(candidate =>
+    [candidate.fullName, candidate.headline, candidate.location, ...candidate.skills.map(skill => skill.name)]
+      .some(value => value.toLocaleLowerCase().includes(normalized))
+  );
+  return <View>
+    <Text style={styles.eyebrow}>HERRAMIENTA PARA CONTRATANTES</Text>
+    <Text style={styles.hero}>Encontrá talento</Text>
+    <Text style={styles.body}>Buscá perfiles por oficio, ubicación o habilidad. Revisá experiencia y referencias aceptadas por cada trabajador.</Text>
+    <Field label="Buscar perfiles" value={query} onChangeText={setQuery} placeholder="Ej. electricista, mampostería, Avellaneda..." />
+    {candidates.map(candidate => {
+      const publicReferences = candidate.references.filter(reference => reference.status === "accepted" && reference.publicProfileAccepted);
+      return <View key={candidate.id} style={styles.card}>
+        <Text style={styles.cardTitle}>{candidate.fullName}</Text>
+        <Text style={styles.body}>{candidate.headline}</Text>
+        <Text style={styles.muted}>{candidate.location}</Text>
+        <Text style={styles.muted}>{candidate.skills.map(skill => skill.name).join(" · ")}</Text>
+        <Text style={styles.evidence}>{publicReferences.length} referencias públicas · {candidate.experiences.length} experiencias</Text>
+        <SecondaryButton label="Contactar por WhatsApp" onPress={() => onContact(candidate.phone, `Hola, encontré tu perfil en Formalizate y quisiera conversar sobre una oportunidad.`)} />
+      </View>;
+    })}
+    {candidates.length === 0 && <EmptyState text="No encontramos perfiles con esos términos. Probá con otro oficio o habilidad." />}
+  </View>;
+}
 
 function ApplicationsScreen({ applications, opportunities }: { applications: string[]; opportunities: Opportunity[] }) {
   const applied = opportunities.filter(item => applications.includes(item.id));
@@ -304,7 +333,7 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
 function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) { return <Pressable onPress={onPress} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{label}</Text></Pressable>; }
 
 function BottomNavigation({ current, onNavigate }: { current: Screen; onNavigate: (screen: Screen) => void }) {
-  const items: { screen: Screen; label: string }[] = [{ screen: "home", label: "Inicio" }, { screen: "opportunities", label: "Oportunidades" }, { screen: "publish", label: "Publicar" }, { screen: "profile", label: "Perfil" }];
+  const items: { screen: Screen; label: string }[] = [{ screen: "home", label: "Inicio" }, { screen: "opportunities", label: "Oportunidades" }, { screen: "directory", label: "Talento" }, { screen: "publish", label: "Publicar" }, { screen: "profile", label: "Perfil" }];
   return <View style={styles.bottomNav}>{items.map(item => <Pressable key={item.screen} onPress={() => onNavigate(item.screen)} style={styles.navItem}>
     <Text style={[styles.navText, current === item.screen && styles.navTextActive]}>{item.label}</Text></Pressable>)}</View>;
 }
