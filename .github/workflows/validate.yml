@@ -4,11 +4,13 @@ on:
   pull_request:
     branches:
       - main
+      - feat/mvp-core-experience
   push:
     branches:
       - main
       - chore/mobile-app-foundation
       - feat/mvp-core-experience
+      - feat/supabase-backend-foundation
 
 permissions:
   contents: read
