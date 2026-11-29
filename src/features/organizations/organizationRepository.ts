@@ -29,7 +29,7 @@ export async function createOrganization(input: CreateOrganizationInput) {
 export async function listMyOrganizations() {
   const { data, error } = await requireSupabase()
     .from("organizations")
-    .select("id, name, organization_type, description, location, created_at, organization_members!inner(profile_id, member_role)")
+    .select("id, name, organization_type, description, location, created_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
