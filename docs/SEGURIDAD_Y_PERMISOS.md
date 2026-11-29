@@ -1,6 +1,6 @@
 # Seguridad y permisos — Formalizate
 
-**Estado:** principios iniciales; matriz de autorización pendiente.
+**Estado:** primera matriz aplicada mediante Row Level Security en la migración inicial; requiere pruebas en proyecto Supabase antes de producción.
 
 ## 1. Principios generales
 
@@ -74,3 +74,15 @@ Antes de publicar cualquier campo se debe definir:
 - Auditoría de accesos administrativos.
 
 No se debe publicar la aplicación hasta que estos requisitos estén diseñados, implementados y probados en el alcance correspondiente.
+
+## 8. Controles implementados en la migración inicial
+
+- RLS habilitado para perfiles, roles, habilidades, experiencias, actividad, organizaciones, membresías, oportunidades, postulaciones y referencias.
+- El teléfono del perfil se separa en `profile_private` y solo lo puede leer el titular.
+- Los perfiles públicos exponen campos profesionales, no el teléfono privado.
+- El creador de una organización recibe el rol inicial de propietario mediante trigger; no puede autoagregarse a organizaciones ajenas.
+- Una postulación solo puede ser retirada por quien la envió; el publicador administra los estados del proceso.
+- El referente conserva la autoría y el contenido original. El trabajador solo puede aceptar o rechazar la publicación.
+- El bucket `profile-media` es privado y limita las operaciones a la carpeta del usuario autenticado.
+
+Estos controles constituyen una primera implementación y no sustituyen las pruebas de seguridad, auditoría ni revisión legal necesarias antes de producción.
