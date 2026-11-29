@@ -15,15 +15,19 @@
 
 ## Etapa 1 — Preparación técnica
 
-- [ ] Configurar entorno de desarrollo.
-- [ ] Inicializar proyecto móvil.
-- [ ] Configurar TypeScript y reglas de calidad.
-- [ ] Configurar Git, ramas y revisión de cambios.
+- [x] Configurar entorno de desarrollo con Codespaces.
+- [x] Inicializar proyecto móvil con Expo y React Native.
+- [x] Configurar TypeScript estricto y validación automática.
+- [x] Configurar Git, ramas y revisión mediante pull requests.
 - [ ] Definir backend, base de datos y autenticación.
 - [ ] Configurar entornos de desarrollo y pruebas.
 - [ ] Crear pruebas automatizadas iniciales.
 
 ## Etapa 2 — Núcleo de cuentas y perfiles
+
+- [x] Prototipo local de onboarding y selección inicial de rol.
+- [x] Prototipo de perfil con experiencia, habilidades y referencias.
+- [x] Prototipo de directorio de talento y búsqueda por texto.
 
 - [ ] Registro e inicio de sesión.
 - [ ] Verificación de correo y teléfono, según diseño aprobado.
@@ -34,6 +38,8 @@
 
 ## Etapa 3 — Habilidades y actividad
 
+- [x] Prototipo local de actividad profesional y registro de publicaciones de texto.
+
 - [ ] Catálogo de oficios y habilidades.
 - [ ] Declaración de habilidades.
 - [ ] Experiencias.
@@ -42,6 +48,10 @@
 - [ ] Vista pública y privada del perfil.
 
 ## Etapa 4 — Oportunidades
+
+- [x] Prototipo de búsquedas de empleo y filtros.
+- [x] Prototipo de publicación de obra/servicio con precio público o presupuesto personalizado.
+- [x] Prototipo de postulaciones locales y contacto externo por WhatsApp.
 
 - [ ] Publicaciones de búsqueda de empleo.
 - [ ] Publicaciones de contratación de obra o servicio.
