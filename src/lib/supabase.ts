@@ -27,7 +27,7 @@ export const supabase = isSupabaseConfigured
 export function requireSupabase() {
   if (!supabase) {
     throw new Error(
-      "Supabase no está configurado. Definí EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_ANON_KEY."
+      "Supabase no está configurado. Definí EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (o la variable heredada EXPO_PUBLIC_SUPABASE_ANON_KEY)."
     );
   }
   return supabase;
