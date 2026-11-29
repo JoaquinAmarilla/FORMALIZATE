@@ -1,6 +1,6 @@
 # Arquitectura técnica — Formalizate
 
-**Estado:** propuesta inicial, no aprobada como arquitectura definitiva.
+**Estado:** decisión aprobada: React Native + Expo + TypeScript con Supabase como backend. Implementación inicial en curso; aún no habilitada para producción.
 
 ## 1. Objetivo
 
@@ -49,7 +49,7 @@ La elección definitiva debe considerar requisitos de autenticación, cámara, c
 6. Servicio de notificaciones.
 7. Herramientas de monitoreo y registro de errores.
 
-La tecnología concreta de backend, base de datos, almacenamiento y autenticación todavía no está elegida.
+Supabase provee autenticación, PostgreSQL y Storage. La app móvil utiliza la clave pública y las políticas RLS; nunca utiliza la clave service_role.
 
 ## 6. Dominios funcionales
 
@@ -81,3 +81,12 @@ La tecnología concreta de backend, base de datos, almacenamiento y autenticaci�
 Durante la etapa inicial se priorizarán herramientas gratuitas y ejecución local o con cuotas gratuitas. Ningún servicio pago deberá contratarse sin comparar alternativas, límites, costos futuros y aprobación explícita del responsable del proyecto.
 
 La publicación en tiendas, servicios de infraestructura y crecimiento de almacenamiento pueden generar costos posteriores.
+
+## 9. Implementación Supabase
+
+- Migración inicial: `supabase/migrations/202611290001_initial_schema.sql`.
+- Cliente móvil: `src/lib/supabase.ts`, con persistencia de sesión en Expo SecureStore.
+- Servicios de dominio: autenticación, perfiles, oportunidades, postulaciones, referencias y actividad.
+- Configuración del entorno: `.env.example`; las claves reales no se versionan.
+- Guía operativa: `docs/SUPABASE_SETUP.md`.
+- Pendiente: proyecto Supabase real, aplicar migración, probar RLS con cuentas de prueba e integrar los servicios a las pantallas existentes.
