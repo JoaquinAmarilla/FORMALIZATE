@@ -16,7 +16,7 @@ create table public.profiles (
   headline text not null default '',
   location text not null default '',
   bio text not null default '',
-  is_public boolean not null default true,
+  is_public boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
