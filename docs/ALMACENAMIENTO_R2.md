@@ -30,7 +30,7 @@ Las fotografías asociadas a una experiencia laboral se almacenan en Cloudflare 
 
 ## Integración en el formulario de experiencia
 
-El módulo de experiencias debe guardar primero la experiencia y obtener su UUID. Luego puede renderizar el componente:
+La rama actual todavía contiene la pantalla de arranque y no tiene implementados el flujo de autenticación ni el formulario de experiencias. Por eso, este PR incorpora el componente reutilizable y su servicio, pero no lo monta aún en una pantalla navegable. Cuando esos dos módulos existan, el formulario deberá guardar primero la experiencia y obtener su UUID. Luego podrá renderizar el componente:
 
 ```tsx
 <ExperiencePhotosField
@@ -53,3 +53,4 @@ El proyecto utiliza Expo SDK 58. La dependencia `expo-image-picker` debe mantene
 - Confirmar que la experiencia privada no sea accesible desde otra cuenta.
 - Definir el flujo de publicación pública de imágenes cuando se diseñe la visibilidad del perfil.
 - Incorporar pruebas automatizadas de integración para el Worker y RLS.
+- Montar el componente en el formulario real de experiencias cuando se implemente el flujo de autenticación y persistencia de experiencias.
