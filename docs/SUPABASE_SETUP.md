@@ -1,6 +1,6 @@
 # Supabase — configuración inicial
 
-**Estado:** base técnica inicial preparada; requiere un proyecto Supabase propio para conectar y probar.
+**Estado:** proyecto Supabase identificado y URL incorporada a `.env.example`; la Publishable key debe configurarse como variable segura y la migración todavía no fue aplicada ni probada.
 
 ## 1. Crear el proyecto
 
@@ -40,7 +40,7 @@ Para el primer entorno se recomienda habilitar email y contraseña y exigir conf
 - `organizations`, `organization_members`: empresas y equipos con membresías.
 - `opportunities`: empleo y obra/servicio en una misma entidad tipada.
 - `applications`: postulaciones y seguimiento básico.
-- `references`: referencias emitidas por terceros y publicadas únicamente tras aceptación del trabajador.
+- `work_references`: referencias emitidas por terceros y publicadas únicamente tras aceptación del trabajador.
 - `profile-media`: bucket privado para archivos.
 
 ## 5. Seguridad y límites
