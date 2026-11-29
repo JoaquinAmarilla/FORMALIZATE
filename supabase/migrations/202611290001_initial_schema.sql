@@ -256,6 +256,7 @@ create trigger guard_application_update
 
 alter table public.profiles enable row level security;
 alter table public.profile_private enable row level security;
+grant select, insert, update on public.profile_private to authenticated;
 alter table public.profile_roles enable row level security;
 alter table public.skills enable row level security;
 alter table public.profile_skills enable row level security;
