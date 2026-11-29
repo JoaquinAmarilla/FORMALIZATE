@@ -18,9 +18,9 @@ Formalizate no exige que la experiencia provenga de empleos registrados: tambié
 
 ## Estado del proyecto
 
-🟡 **En definición y preparación técnica.**
+🟡 **Prototipo navegable en desarrollo.**
 
-Este repositorio contiene por ahora solo documentación funcional y técnica. **Todavía no hay una aplicación implementada.**
+El repositorio ya contiene una base React Native/Expo y un prototipo local navegable. La aplicación todavía no está conectada a un backend ni lista para usuarios reales.
 
 ## Roles
 
@@ -53,7 +53,7 @@ Las funciones avanzadas se incorporarán por etapas, según la [hoja de ruta](do
 | [Arquitectura propuesta](docs/ARQUITECTURA.md) | Estructura técnica del sistema |
 | [Modelo de datos preliminar](docs/MODELO_DE_DATOS.md) | Entidades y relaciones |
 | [Seguridad y permisos](docs/SEGURIDAD_Y_PERMISOS.md) | Control de acceso y protección de datos |
-| [Hoja de ruta](docs/HOJA_DE_RUTA.md) | Etapas y prioridades |
+| [Hoja de ruta](docs/HOJA_DE_RUTA.md) | Etapas y prioridades |\n| [Flujos del MVP](docs/FLUJOS_MVP.md) | Recorridos y reglas funcionales |\n| [Estado implementado](docs/MVP_IMPLEMENTADO.md) | Alcance real y limitaciones del prototipo |
 
 ## Criterios de trabajo
 
