@@ -46,7 +46,7 @@ export function AppRoot() {
       Alert.alert("Completá tu nombre", "Necesitamos tu nombre para crear el perfil inicial.");
       return;
     }
-    setProfile(current => ({ ...current, fullName: nextName, headline: headline.trim() || "Perfil profesional" }));
+    setProfile(current => ({ ...current, fullName: nextName, headline: headline.trim() || "Perfil profesional", roles: [activeRole] }));
     setScreen("home");
   };
 
@@ -131,7 +131,7 @@ export function AppRoot() {
                 <Text style={styles.cardTitle}>{reference.authorName}</Text><Text style={styles.muted}>{reference.relationship}</Text>
                 <Text style={styles.body}>{reference.message}</Text>
                 <Text style={styles.status}>{reference.status === "accepted" ? "Aceptada para publicación" : reference.status === "pending" ? "Pendiente de revisión" : "No publicada"}</Text>
-                {reference.status !== "pending" && <SecondaryButton label={reference.publicProfileAccepted ? "Ocultar del perfil" : "Aceptar publicación"} onPress={() => toggleReference(reference.id)} />}
+                <SecondaryButton label={reference.publicProfileAccepted ? "Ocultar del perfil" : "Aceptar publicación"} onPress={() => toggleReference(reference.id)} />
               </View>)}
               <Text style={styles.helper}>Las referencias originales no se pueden editar. Rechazar su publicación no equivale a borrar el registro.</Text>
             </Section>}
