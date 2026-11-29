@@ -8,7 +8,7 @@ import { demoOpportunities, demoProfile } from "../data/demoData";
 import type { ActivityPost, Opportunity, OpportunityType, ProfessionalProfile, UserRole } from "../domain/types";
 import { colors } from "../theme";
 
-type Screen = "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references";
+type Screen = "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications";
 type OpportunityFilter = "all" | "employment" | "service";
 
 const roleLabels: Record<UserRole, string> = {
@@ -23,6 +23,7 @@ export function AppRoot() {
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
   const [filter, setFilter] = useState<OpportunityFilter>("all");
   const [opportunities, setOpportunities] = useState<Opportunity[]>(demoOpportunities);
+  const [applications, setApplications] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
   const [postText, setPostText] = useState("");
@@ -98,6 +99,12 @@ export function AppRoot() {
     catch { Alert.alert("No se pudo abrir WhatsApp", "Podés comunicarte por teléfono con la persona que publicó la oportunidad."); }
   };
 
+  const applyToOpportunity = (opportunityId: string) => {
+    if (applications.includes(opportunityId)) return;
+    setApplications(current => [...current, opportunityId]);
+    Alert.alert("Postulación registrada", "Tu interés quedó registrado en esta demostración local.");
+  };
+
   const activateRole = (role: UserRole) => {
     setProfile(current => ({ ...current, roles: current.roles.includes(role) ? current.roles : [...current.roles, role] }));
     setActiveRole(role);
@@ -118,8 +125,9 @@ export function AppRoot() {
             <Pressable style={styles.rolePill} onPress={() => navigate("profile")}><Text style={styles.rolePillText}>{roleLabels[activeRole]}</Text></Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {screen === "home" && <HomeScreen profile={profile} opportunities={opportunities} onNavigate={navigate} />}
-            {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
+            {screen === "home" && <HomeScreen profile={profile} opportunities={opportunities} applications={applications} onNavigate={navigate} />}
+            {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
+            {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
@@ -168,7 +176,7 @@ function WelcomeScreen(props: { name: string; setName: (value: string) => void; 
   </ScrollView>;
 }
 
-function HomeScreen({ profile, opportunities, onNavigate }: { profile: ProfessionalProfile; opportunities: Opportunity[]; onNavigate: (screen: Screen) => void }) {
+function HomeScreen({ profile, opportunities, applications, onNavigate }: { profile: ProfessionalProfile; opportunities: Opportunity[]; applications: string[]; onNavigate: (screen: Screen) => void }) {
   return <View>
     <Text style={styles.eyebrow}>INICIO</Text><Text style={styles.hero}>Hola, {profile.fullName.split(" ")[0]}.</Text>
     <Text style={styles.body}>Tu experiencia puede abrir nuevas oportunidades.</Text>
@@ -177,21 +185,46 @@ function HomeScreen({ profile, opportunities, onNavigate }: { profile: Professio
       <PrimaryButton label="Ver mi perfil" onPress={() => onNavigate("profile")} /></View>
     <SectionHeading title="Oportunidades recientes" action="Ver todas" onAction={() => onNavigate("opportunities")} />
     {opportunities.slice(0, 2).map(item => <OpportunityCard key={item.id} opportunity={item} compact />)}
+    <SectionHeading title="Mis postulaciones" action="Ver estado" onAction={() => onNavigate("applications")} />
+    <Text style={styles.body}>Tenés {applications.length} postulaciones registradas en esta sesión.</Text>
     <SectionHeading title="Tu actividad" action="Publicar" onAction={() => onNavigate("activity")} />
     <Text style={styles.body}>Compartí trabajos, proyectos y nuevas habilidades. No necesitás acumular seguidores ni reacciones para mostrar lo que sabés hacer.</Text>
   </View>;
 }
 
-function OpportunitiesScreen({ opportunities, filter, setFilter, onContact, onPublish }: { opportunities: Opportunity[]; filter: OpportunityFilter; setFilter: (value: OpportunityFilter) => void; onContact: (phone: string, message: string) => void; onPublish: () => void }) {
+function OpportunitiesScreen({ opportunities, filter, setFilter, applications, onApply, onContact, onPublish }: { opportunities: Opportunity[]; filter: OpportunityFilter; setFilter: (value: OpportunityFilter) => void; applications: string[]; onApply: (id: string) => void; onContact: (phone: string, message: string) => void; onPublish: () => void }) {
   return <View><Text style={styles.eyebrow}>OPORTUNIDADES</Text><Text style={styles.hero}>Trabajo y servicios</Text>
     <Text style={styles.body}>Encontrá una incorporación laboral o un trabajo por obra o servicio.</Text>
     <View style={styles.filters}>{(["all", "employment", "service"] as OpportunityFilter[]).map(value => <Pressable key={value} onPress={() => setFilter(value)} style={[styles.filter, filter === value && styles.filterActive]}>
       <Text style={[styles.filterText, filter === value && styles.filterTextActive]}>{value === "all" ? "Todas" : value === "employment" ? "Empleo" : "Obras y servicios"}</Text></Pressable>)}</View>
     {opportunities.map(item => <View key={item.id}><OpportunityCard opportunity={item} />
-      <SecondaryButton label="Contactar por WhatsApp" onPress={() => onContact(item.contactPhone, `Hola, vi tu publicación "${item.title}" en Formalizate y quisiera obtener más información.`)} /></View>)}
+      {item.type === "employment"
+        ? applications.includes(item.id)
+          ? <Text style={styles.status}>Postulación enviada</Text>
+          : <SecondaryButton label="Postularme" onPress={() => onApply(item.id)} />
+        : <SecondaryButton label="Consultar por WhatsApp" onPress={() => onContact(item.contactPhone, `Hola, vi tu publicación "${item.title}" en Formalizate y quisiera obtener más información.`)} />}
+    </View>)}
     {opportunities.length === 0 && <EmptyState text="Todavía no hay publicaciones en esta categoría." />}
     <PrimaryButton label="Publicar una oportunidad" onPress={onPublish} />
     <Text style={styles.helper}>Las oportunidades de empleo y las contrataciones de obras o servicios son modalidades diferentes.</Text>
+  </View>;
+}
+
+
+function ApplicationsScreen({ applications, opportunities }: { applications: string[]; opportunities: Opportunity[] }) {
+  const applied = opportunities.filter(item => applications.includes(item.id));
+  return <View>
+    <Text style={styles.eyebrow}>MI ACTIVIDAD</Text>
+    <Text style={styles.hero}>Mis postulaciones</Text>
+    <Text style={styles.body}>Acá podés consultar las oportunidades a las que manifestaste interés.</Text>
+    {applied.length === 0
+      ? <EmptyState text="Todavía no te postulaste a ninguna búsqueda de empleo." />
+      : applied.map(item => <View key={item.id} style={styles.card}>
+          <Text style={styles.tag}>POSTULACIÓN ENVIADA</Text>
+          <Text style={styles.cardTitle}>{item.title}</Text>
+          <Text style={styles.muted}>{item.publisher} · {item.location}</Text>
+          <Text style={styles.body}>{item.description}</Text>
+        </View>)}
   </View>;
 }
 
