@@ -11,6 +11,7 @@ on:
       - main
       - chore/mobile-app-foundation
       - feat/mvp-core-experience
+      - feat/supabase-backend-foundation
 
 permissions:
   contents: read
