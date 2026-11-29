@@ -16,9 +16,7 @@ export type SupabaseSessionProvider = {
   auth: {
     getSession: () => Promise<{
       data: {
-        session: {
-          access_token: string;
-      } | null;
+        session: { access_token: string } | null;
       };
       error: { message: string } | null;
     }>;
@@ -28,10 +26,7 @@ export type SupabaseSessionProvider = {
 async function getAccessToken(client: SupabaseSessionProvider) {
   const { data, error } = await client.auth.getSession();
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
+  if (error) throw new Error(error.message);
   if (!data.session?.access_token) {
     throw new Error("Iniciá sesión para administrar las fotos de tu experiencia.");
   }
@@ -51,56 +46,47 @@ export function getExperienceMediaUrl(mediaId: string) {
   return `${EXPERIENCE_MEDIA_API_URL}/media/${encodeURIComponent(mediaId)}`;
 }
 
-export async function uploadExperiencePhotos(
+export async function uploadExperiencePhoto(
   client: SupabaseSessionProvider,
   experienceId: string,
-  assets: ImagePickerAsset[],
-): Promise<ExperienceMedia[]> {
+  asset: ImagePickerAsset,
+): Promise<ExperienceMedia> {
   if (!experienceId) {
     throw new Error("La experiencia debe estar guardada antes de adjuntar fotos.");
   }
 
-  const accessToken = await getAccessToken(client);
-  const uploaded: ExperienceMedia[] = [];
-
-  for (const asset of assets) {
-    const fileResponse = await fetch(asset.uri);
-
-    if (!fileResponse.ok) {
-      throw new Error("No se pudo leer una de las fotos seleccionadas.");
-    }
-
-    const file = await fileResponse.blob();
-    const mimeType = asset.mimeType ?? file.type ?? "image/jpeg";
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
-      throw new Error("La foto debe estar en formato JPG, PNG o WebP.");
-    }
-
-    const formData = new FormData();
-    formData.append("experience_id", experienceId);
-    formData.append("visibility", "private");
-    formData.append(
-      "file",
-      new Blob([file], { type: mimeType }),
-      asset.fileName ?? `experience-${Date.now()}.jpg`,
-    );
-
-    const response = await fetch(`${EXPERIENCE_MEDIA_API_URL}/upload`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}` },
-      body: formData,
-    });
-
-    if (!response.ok) {
-      throw new Error(await readApiError(response));
-    }
-
-    const payload = (await response.json()) as { media: ExperienceMedia };
-    uploaded.push(payload.media);
+  const mimeType = asset.mimeType ?? "image/jpeg";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+    throw new Error("La foto debe estar en formato JPG, PNG o WebP.");
   }
 
-  return uploaded;
+  const accessToken = await getAccessToken(client);
+  const fileResponse = await fetch(asset.uri);
+
+  if (!fileResponse.ok) {
+    throw new Error("No se pudo leer la foto seleccionada.");
+  }
+
+  const file = await fileResponse.blob();
+  const formData = new FormData();
+  formData.append("experience_id", experienceId);
+  formData.append("visibility", "private");
+  formData.append(
+    "file",
+    new Blob([file], { type: mimeType }),
+    asset.fileName ?? `experience-${Date.now()}.jpg`,
+  );
+
+  const response = await fetch(`${EXPERIENCE_MEDIA_API_URL}/upload`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: formData,
+  });
+
+  if (!response.ok) throw new Error(await readApiError(response));
+
+  const payload = (await response.json()) as { media: ExperienceMedia };
+  return payload.media;
 }
 
 export async function deleteExperiencePhoto(
@@ -113,7 +99,5 @@ export async function deleteExperiencePhoto(
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
-  if (!response.ok) {
-    throw new Error(await readApiError(response));
-  }
+  if (!response.ok) throw new Error(await readApiError(response));
 }
