@@ -98,6 +98,11 @@ export function AppRoot() {
     catch { Alert.alert("No se pudo abrir WhatsApp", "Podés comunicarte por teléfono con la persona que publicó la oportunidad."); }
   };
 
+  const activateRole = (role: UserRole) => {
+    setProfile(current => ({ ...current, roles: current.roles.includes(role) ? current.roles : [...current.roles, role] }));
+    setActiveRole(role);
+  };
+
   const navigate = (next: Screen) => setScreen(next);
 
   return (
@@ -115,7 +120,7 @@ export function AppRoot() {
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {screen === "home" && <HomeScreen profile={profile} opportunities={opportunities} onNavigate={navigate} />}
             {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
-            {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={setActiveRole} />}
+            {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
               skills={opportunitySkills} setSkills={setOpportunitySkills} peopleNeeded={peopleNeeded} setPeopleNeeded={setPeopleNeeded}
