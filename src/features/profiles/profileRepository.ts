@@ -60,7 +60,7 @@ export async function setMyRoles(roles: UserRole[]) {
 export async function getPublicProfile(profileId: string) {
   const { data, error } = await requireSupabase()
     .from("profiles")
-    .select("id, full_name, headline, location, bio, is_public, profile_roles(role), profile_skills(id, skill_name, level, evidence), experiences(id, role_title, organization_name, description, period), activity_posts(id, description, created_at), references(id, author_id, relationship, message, status, public_profile_accepted, created_at)")
+    .select("id, full_name, headline, location, bio, is_public, profile_roles(role), profile_skills(id, skill_name, level, evidence), experiences(id, role_title, organization_name, description, period), activity_posts(id, description, created_at), work_references(id, author_id, relationship, message, status, public_profile_accepted, created_at)")
     .eq("id", profileId)
     .eq("is_public", true)
     .maybeSingle();
