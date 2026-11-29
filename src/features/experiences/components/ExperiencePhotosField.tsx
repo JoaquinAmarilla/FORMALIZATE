@@ -15,7 +15,7 @@ import { colors } from "../../../theme";
 import {
   deleteExperiencePhoto,
   getExperienceMediaUrl,
-  uploadExperiencePhotos,
+  uploadExperiencePhoto,
   type ExperienceMedia,
   type SupabaseSessionProvider,
 } from "../../../services/experienceMedia";
@@ -42,9 +42,9 @@ export function ExperiencePhotosField({
     let isMounted = true;
 
     supabase.auth.getSession().then(({ data }) => {
-      if (isMounted) {
-        setAccessToken(data.session?.access_token ?? null);
-      }
+      if (isMounted) setAccessToken(data.session?.access_token ?? null);
+    }).catch(() => {
+      if (isMounted) setAccessToken(null);
     });
 
     return () => {
@@ -58,29 +58,27 @@ export function ExperiencePhotosField({
   }
 
   async function selectAndUploadPhotos() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      Alert.alert(
-        "Permiso necesario",
-        "Formalizate necesita acceso a tus fotos para adjuntar imágenes a esta experiencia.",
-      );
-      return;
-    }
-
-    const selection = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 0.85,
-    });
-
-    if (selection.canceled || selection.assets.length === 0) {
-      return;
-    }
-
     setIsUploading(true);
 
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          "Permiso necesario",
+          "Formalizate necesita acceso a tus fotos para adjuntar imágenes a esta experiencia.",
+        );
+        return;
+      }
+
+      const selection = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: true,
+        quality: 0.85,
+      });
+
+      if (selection.canceled || selection.assets.length === 0) return;
+
       const { data, error } = await supabase.auth.getSession();
       if (error) throw new Error(error.message);
       if (!data.session?.access_token) {
@@ -88,12 +86,29 @@ export function ExperiencePhotosField({
       }
 
       setAccessToken(data.session.access_token);
-      const uploaded = await uploadExperiencePhotos(
-        supabase,
-        experienceId,
-        selection.assets,
-      );
-      updateMedia([...media, ...uploaded]);
+      const uploaded: ExperienceMedia[] = [];
+      const failed: string[] = [];
+
+      for (const asset of selection.assets) {
+        try {
+          const photo = await uploadExperiencePhoto(supabase, experienceId, asset);
+          uploaded.push(photo);
+          updateMedia([...media, ...uploaded]);
+        } catch (error) {
+          failed.push(
+            error instanceof Error ? error.message : "No se pudo subir una foto.",
+          );
+        }
+      }
+
+      if (failed.length > 0) {
+        Alert.alert(
+          uploaded.length > 0 ? "Carga parcial" : "No se pudieron subir las fotos",
+          uploaded.length > 0
+            ? `${uploaded.length} foto(s) se guardaron. ${failed.length} no se pudieron subir: ${failed[0]}`
+            : failed[0],
+        );
+      }
     } catch (error) {
       Alert.alert(
         "No se pudieron subir las fotos",
@@ -202,36 +217,13 @@ export function ExperiencePhotosField({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 10,
-  },
-  heading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  counter: {
-    color: colors.mutedText,
-    fontSize: 13,
-  },
-  description: {
-    color: colors.mutedText,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  gallery: {
-    flexDirection: "row",
-    gap: 10,
-    paddingVertical: 4,
-  },
-  photoContainer: {
-    position: "relative",
-  },
+  container: { gap: 10 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  counter: { color: colors.mutedText, fontSize: 13 },
+  description: { color: colors.mutedText, fontSize: 13, lineHeight: 19 },
+  gallery: { flexDirection: "row", gap: 10, paddingVertical: 4 },
+  photoContainer: { position: "relative" },
   photo: {
     width: 112,
     height: 112,
@@ -249,11 +241,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(23, 32, 51, 0.82)",
   },
-  removeText: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    lineHeight: 22,
-  },
+  removeText: { color: "#FFFFFF", fontSize: 20, lineHeight: 22 },
   emptyState: {
     minHeight: 76,
     alignItems: "center",
@@ -263,10 +251,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderRadius: 10,
   },
-  emptyText: {
-    color: colors.mutedText,
-    fontSize: 13,
-  },
+  emptyText: { color: colors.mutedText, fontSize: 13 },
   addButton: {
     minHeight: 44,
     alignItems: "center",
@@ -274,19 +259,8 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: colors.primary,
   },
-  addButtonPressed: {
-    opacity: 0.85,
-  },
-  addButtonDisabled: {
-    opacity: 0.65,
-  },
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  helper: {
-    color: colors.mutedText,
-    fontSize: 11,
-  },
+  addButtonPressed: { opacity: 0.85 },
+  addButtonDisabled: { opacity: 0.65 },
+  addButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
+  helper: { color: colors.mutedText, fontSize: 11 },
 });
