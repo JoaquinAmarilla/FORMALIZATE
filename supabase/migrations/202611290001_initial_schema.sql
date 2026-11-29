@@ -16,9 +16,14 @@ create table public.profiles (
   headline text not null default '',
   location text not null default '',
   bio text not null default '',
-  phone text,
   is_public boolean not null default true,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.profile_private (
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  phone text,
   updated_at timestamptz not null default now()
 );
 
@@ -190,6 +195,7 @@ as $$
 begin
   insert into public.profiles (id, full_name)
   values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''));
+  insert into public.profile_private (profile_id) values (new.id);
   return new;
 end;
 $$;
@@ -198,7 +204,58 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+-- The creator becomes the initial organization owner automatically.
+create or replace function public.add_organization_owner()
+returns trigger language plpgsql security definer set search_path = public
+as $
+begin
+  insert into public.organization_members (organization_id, profile_id, member_role)
+  values (new.id, new.created_by, 'owner');
+  return new;
+end;
+$;
+
+create trigger on_organization_created
+  after insert on public.organizations
+  for each row execute procedure public.add_organization_owner();
+
+-- Applicants may only withdraw their own application. Opportunity owners manage
+-- the review status. Identity and opportunity linkage are immutable.
+create or replace function public.guard_application_update()
+returns trigger language plpgsql security definer set search_path = public
+as $
+begin
+  if new.id <> old.id or new.applicant_id <> old.applicant_id
+     or new.opportunity_id <> old.opportunity_id or new.created_at <> old.created_at
+     or new.message <> old.message then
+    raise exception 'Application identity and message are immutable';
+  end if;
+
+  if auth.uid() = old.applicant_id then
+    if new.status <> 'withdrawn' then
+      raise exception 'Applicants may only withdraw their own application';
+    end if;
+  elsif not exists (
+    select 1 from public.opportunities o
+    where o.id = old.opportunity_id
+      and (o.publisher_id = auth.uid()
+        or (o.organization_id is not null and public.can_manage_org(o.organization_id)))
+  ) then
+    raise exception 'Not authorized to update this application';
+  elsif new.status = 'withdrawn' then
+    raise exception 'Only applicants may withdraw their application';
+  end if;
+
+  return new;
+end;
+$;
+
+create trigger guard_application_update
+  before update on public.applications
+  for each row execute function public.guard_application_update();
+
 alter table public.profiles enable row level security;
+alter table public.profile_private enable row level security;
 alter table public.profile_roles enable row level security;
 alter table public.skills enable row level security;
 alter table public.profile_skills enable row level security;
@@ -214,6 +271,25 @@ alter table public.audit_events enable row level security;
 create policy "Public profiles are viewable; owners can view private profiles"
 on public.profiles for select to anon, authenticated
 using (is_public or id = auth.uid());
+-- Public profile columns intentionally exclude contact details.
+revoke select on public.profiles from anon, authenticated;
+grant select (id, full_name, headline, location, bio, is_public, created_at, updated_at)
+  on public.profiles to anon, authenticated;
+grant insert (id, full_name, headline, location, bio, is_public)
+  on public.profiles to authenticated;
+grant update (full_name, headline, location, bio, is_public)
+  on public.profiles to authenticated;
+
+create policy "Owners read private contact details"
+on public.profile_private for select to authenticated
+using (profile_id = auth.uid());
+create policy "Owners create private contact details"
+on public.profile_private for insert to authenticated
+with check (profile_id = auth.uid());
+create policy "Owners update private contact details"
+on public.profile_private for update to authenticated
+using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+
 create policy "Users create their own profile"
 on public.profiles for insert to authenticated with check (id = auth.uid());
 create policy "Users update their own profile"
@@ -258,10 +334,10 @@ with check (created_by = auth.uid());
 create policy "Organization admins update organizations"
 on public.organizations for update to authenticated
 using (public.can_manage_org(id)) with check (public.can_manage_org(id));
-create policy "Owners and admins manage memberships"
+create policy "Organization admins manage memberships"
 on public.organization_members for all to authenticated
-using (public.can_manage_org(organization_id) or profile_id = auth.uid())
-with check (public.can_manage_org(organization_id) or profile_id = auth.uid());
+using (public.can_manage_org(organization_id))
+with check (public.can_manage_org(organization_id));
 
 create policy "Published opportunities are publicly readable"
 on public.opportunities for select to anon, authenticated
@@ -297,7 +373,7 @@ with check (
   applicant_id = auth.uid()
   and exists (select 1 from public.opportunities o where o.id = opportunity_id and o.status = 'published')
 );
-create policy "Applicants withdraw; publishers update process status"
+create policy "Applicants and publishers update application status"
 on public.applications for update to authenticated
 using (
   applicant_id = auth.uid()
@@ -315,6 +391,8 @@ with check (
       and (o.publisher_id = auth.uid() or (o.organization_id is not null and public.can_manage_org(o.organization_id)))
   )
 );
+revoke update on public.applications from anon, authenticated;
+grant update (status) on public.applications to authenticated;
 
 create policy "References visible to author, worker, or public after acceptance"
 on public.references for select to anon, authenticated
