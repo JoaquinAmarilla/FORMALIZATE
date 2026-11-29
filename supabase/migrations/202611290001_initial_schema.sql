@@ -207,13 +207,13 @@ create trigger on_auth_user_created
 -- The creator becomes the initial organization owner automatically.
 create or replace function public.add_organization_owner()
 returns trigger language plpgsql security definer set search_path = public
-as $
+as $$
 begin
   insert into public.organization_members (organization_id, profile_id, member_role)
   values (new.id, new.created_by, 'owner');
   return new;
 end;
-$;
+$$;
 
 create trigger on_organization_created
   after insert on public.organizations
@@ -223,7 +223,7 @@ create trigger on_organization_created
 -- the review status. Identity and opportunity linkage are immutable.
 create or replace function public.guard_application_update()
 returns trigger language plpgsql security definer set search_path = public
-as $
+as $$
 begin
   if new.id <> old.id or new.applicant_id <> old.applicant_id
      or new.opportunity_id <> old.opportunity_id or new.created_at <> old.created_at
@@ -248,7 +248,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 create trigger guard_application_update
   before update on public.applications
