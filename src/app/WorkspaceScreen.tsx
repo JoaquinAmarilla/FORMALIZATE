@@ -45,7 +45,7 @@ interface WorkspaceScreenProps {
 export function WorkspaceScreen(p: WorkspaceScreenProps) {
   const activeNavigation: Tab = ["Experiencia", "Habilidades", "Formación", "Referencias"].includes(p.tab) ? "Perfil" : p.tab;
   const canPublish = p.roles.includes("contractor") || p.roles.includes("hirer");
-  const profileComplete = [p.profile?.headline, p.profile?.location, p.profile?.bio].filter(value => Boolean(value?.trim())).length;
+  const profileComplete = [p.profile?.headline, p.profile?.location, p.profile?.bio, p.experiences.length > 0, p.skills.length > 0].filter(value => typeof value === "boolean" ? value : Boolean(value?.trim())).length;
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -61,14 +61,14 @@ export function WorkspaceScreen(p: WorkspaceScreenProps) {
           <Card>
             <Text style={styles.cardTitle}>Tu perfil</Text>
             <Text style={styles.body}>{p.profile?.headline || "Todavía no agregaste qué trabajo hacés."}</Text>
-            <Text style={styles.muted}>{profileComplete} de 3 datos básicos completados</Text>
-            <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(profileComplete / 3) * 100}%` }]} /></View>
+            <Text style={styles.muted}>{profileComplete} de 5 aspectos completados</Text>
+            <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(profileComplete / 5) * 100}%` }]} /></View>
             <ActionButton title="Completar mi perfil" onPress={() => p.setTab("Perfil")} />
           </Card>
           <Text style={styles.cardTitle}>¿Qué querés hacer?</Text>
-          <Pressable accessibilityRole="button" onPress={() => p.setTab("Experiencia")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>＋</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Agregar un trabajo</Text><Text style={styles.muted}>Formal, informal, independiente o por encargo</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => p.setTab("Habilidades")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>✦</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Contar qué sé hacer</Text><Text style={styles.muted}>Sumá tus oficios y habilidades</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => p.setTab("Empleos")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>⌕</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Buscar trabajo</Text><Text style={styles.muted}>Mirá oportunidades de empleo y servicios</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => p.setTab("Experiencia")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>EX</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Agregar un trabajo</Text><Text style={styles.muted}>Formal, informal, independiente o por encargo</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => p.setTab("Habilidades")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>HA</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Contar qué sé hacer</Text><Text style={styles.muted}>Sumá tus oficios y habilidades</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => p.setTab("Empleos")} style={styles.actionRow}><View style={styles.actionIcon}><Text style={styles.actionIconText}>TR</Text></View><View style={styles.actionCopy}><Text style={styles.actionTitle}>Buscar trabajo</Text><Text style={styles.muted}>Mirá oportunidades de empleo y servicios</Text></View><Text style={styles.actionArrow}>›</Text></Pressable>
           <Card><Text style={styles.cardTitle}>Tu actividad</Text><Text style={styles.body}>{p.experiences.length} trabajos · {p.skills.length} habilidades · {p.applications.length} postulaciones</Text></Card>
         </>}
         {p.tab === "Empleos" && <OpportunitiesSection {...opportunityProps(p)} showPublisher={false} showListings />}
