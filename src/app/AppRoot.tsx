@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable,
@@ -58,29 +58,48 @@ export function AppRoot() {
   const [opportunitySkills, setOpportunitySkills] = useState("");
   const [peopleNeeded, setPeopleNeeded] = useState("1");
   const [applyMessage, setApplyMessage] = useState("");
+  const loadRequestId = useRef(0);
 
   const userId = session?.user.id;
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setBooting(false);
-    }).catch(() => setBooting(false));
+    let mounted = true;
+    let authEventVersion = 0;
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
+      authEventVersion += 1;
+      if (mounted) setSession(next);
     });
-    return () => listener.subscription.unsubscribe();
+    const versionAtRequest = authEventVersion;
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!mounted || authEventVersion !== versionAtRequest) return;
+      if (error) throw error;
+      setSession(data.session);
+    }).catch(() => {
+      if (mounted && authEventVersion === versionAtRequest) setSession(null);
+    }).finally(() => {
+      if (mounted) setBooting(false);
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
-    if (userId) void loadData(userId);
-    else {
+    if (userId) {
+      void loadData(userId);
+    } else {
+      loadRequestId.current += 1;
+      setBusy(false);
       setProfile(null); setRoles([]); setExperiences([]); setSkills([]);
       setOpportunities([]); setReferences([]); setApplications([]); setEducation([]);
     }
   }, [userId]);
 
   async function loadData(id: string) {
+    const requestId = ++loadRequestId.current;
     setBusy(true);
     try {
       const [p, r, e, s, o, refs, apps] = await Promise.all([
@@ -94,6 +113,7 @@ export function AppRoot() {
       ]);
       const error = [p.error,r.error,e.error,s.error,o.error,refs.error,apps.error].find(Boolean);
       if (error) throw error;
+      if (requestId !== loadRequestId.current) return;
       setProfile(p.data as Profile | null);
       setFullName((p.data as Profile | null)?.full_name ?? "");
       setHeadline((p.data as Profile | null)?.headline ?? "");
@@ -107,10 +127,24 @@ export function AppRoot() {
       setApplications((apps.data ?? []).map((x: any) => x.opportunity_id));
       const educationResult = await supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false });
       if (educationResult.error) throw educationResult.error;
+      if (requestId !== loadRequestId.current) return;
       setEducation((educationResult.data ?? []) as Education[]);
     } catch (error) {
-      Alert.alert("No se pudieron cargar los datos", error instanceof Error ? error.message : "Intentá nuevamente.");
-    } finally { setBusy(false); }
+      if (requestId === loadRequestId.current) {
+        Alert.alert("No se pudieron cargar los datos", error instanceof Error ? error.message : "Intentá nuevamente.");
+      }
+    } finally {
+      if (requestId === loadRequestId.current) setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (error) {
+      Alert.alert("No se pudo cerrar la sesión", error instanceof Error ? error.message : "Intentá nuevamente.");
+    }
   }
 
   async function signInOrUp() {
@@ -312,7 +346,7 @@ export function AppRoot() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <View><Text style={styles.brandSmall}>Formalizate</Text><Text style={styles.topSubtitle}>Trabajo, experiencia y oportunidades</Text></View>
-        <Pressable onPress={() => supabase.auth.signOut()}><Text style={styles.logout}>Salir</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => void signOut()}><Text style={styles.logout}>Salir</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs}>
         {tabs.map((item) => <Pressable key={item} onPress={() => setTab(item)} style={[styles.tab, tab === item && styles.tabActive]}><Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{item}</Text></Pressable>)}
