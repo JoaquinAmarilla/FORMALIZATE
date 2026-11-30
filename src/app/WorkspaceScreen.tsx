@@ -21,8 +21,6 @@ interface WorkspaceScreenProps {
   busy: boolean;
   roles: Role[];
   toggleRole: (role: Role) => Promise<void>;
-  fullName: string;
-  setFullName: (value: string) => void;
   profile: Profile | null;
   headline: string;
   setHeadline: (value: string) => void;
@@ -82,7 +80,7 @@ interface WorkspaceScreenProps {
 }
 
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
-  const { userId, signOut, tab, setTab, busy, roles, toggleRole, fullName, setFullName, profile, headline, setHeadline, location, setLocation, bio, setBio, saveProfile, togglePublic, experiences, skills, education, applications, experienceTitle, setExperienceTitle, experienceOrg, setExperienceOrg, experiencePeriod, setExperiencePeriod, experienceDescription, setExperienceDescription, addExperience, supabase, skillName, setSkillName, skillLevel, setSkillLevel, addSkill, educationProgram, setEducationProgram, educationInstitution, setEducationInstitution, educationPeriod, setEducationPeriod, educationDescription, setEducationDescription, addEducation, opportunityType, setOpportunityType, opportunityTitle, setOpportunityTitle, opportunityDescription, setOpportunityDescription, opportunityLocation, setOpportunityLocation, opportunitySkills, setOpportunitySkills, peopleNeeded, setPeopleNeeded, publishOpportunity, opportunities, applyMessage, setApplyMessage, applyToOpportunity, references, setReferencePublication } = props;
+  const { userId, signOut, tab, setTab, busy, roles, toggleRole, profile, headline, setHeadline, location, setLocation, bio, setBio, saveProfile, togglePublic, experiences, skills, education, applications, experienceTitle, setExperienceTitle, experienceOrg, setExperienceOrg, experiencePeriod, setExperiencePeriod, experienceDescription, setExperienceDescription, addExperience, supabase, skillName, setSkillName, skillLevel, setSkillLevel, addSkill, educationProgram, setEducationProgram, educationInstitution, setEducationInstitution, educationPeriod, setEducationPeriod, educationDescription, setEducationDescription, addEducation, opportunityType, setOpportunityType, opportunityTitle, setOpportunityTitle, opportunityDescription, setOpportunityDescription, opportunityLocation, setOpportunityLocation, opportunitySkills, setOpportunitySkills, peopleNeeded, setPeopleNeeded, publishOpportunity, opportunities, applyMessage, setApplyMessage, applyToOpportunity, references, setReferencePublication } = props;
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -104,7 +102,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           </Card>
           <Card>
             <Text style={styles.cardTitle}>Presentación</Text>
-            <Field label="Nombre y apellido" value={fullName || profile?.full_name || ""} onChangeText={setFullName} placeholder="Tu nombre" />
             <Field label="Título profesional" value={headline || profile?.headline || ""} onChangeText={setHeadline} placeholder="Ej. Electricista matriculado" />
             <Field label="Ubicación" value={location || profile?.location || ""} onChangeText={setLocation} placeholder="Ciudad, provincia" />
             <Field label="Sobre mí" value={bio || profile?.bio || ""} onChangeText={setBio} placeholder="Contá qué sabés hacer y qué trabajos realizás" multiline />
