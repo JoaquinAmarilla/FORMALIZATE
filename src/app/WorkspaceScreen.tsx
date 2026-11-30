@@ -2,9 +2,11 @@ import { ActivityIndicator, Pressable, ScrollView, StatusBar, Switch, Text, View
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
-import { ExperiencePhotosField } from "../features/experiences/components/ExperiencePhotosField";
 import { Field, Card, ActionButton, Choice, Empty } from "../components/ui/FormPrimitives";
 import { styles } from "./appStyles";
+import { ExperiencesSection } from "../features/workspace/components/ExperiencesSection";
+import { SkillsSection } from "../features/workspace/components/SkillsSection";
+import { EducationSection } from "../features/workspace/components/EducationSection";
 
 import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 const roleLabels: Record<Role, string> = { worker: "Trabajador", contractor: "Contratista", hirer: "Contratante" };
@@ -112,43 +114,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           </Card>
           <Card><Text style={styles.cardTitle}>Resumen</Text><Text style={styles.body}>{experiences.length} experiencias · {skills.length} habilidades · {applications.length} postulaciones</Text></Card>
         </>}
-        {tab === "Experiencia" && <>
-          <Text style={styles.heading}>Experiencia laboral</Text>
-          <Text style={styles.muted}>Registrá empleos, trabajos independientes y tareas informales. No necesitás un empleador formal.</Text>
-          <Card>
-            <Text style={styles.cardTitle}>Agregar experiencia</Text>
-            <Field label="Puesto o actividad *" value={experienceTitle} onChangeText={setExperienceTitle} placeholder="Ej. Instalación eléctrica domiciliaria" />
-            <Field label="Empresa, cliente o particular" value={experienceOrg} onChangeText={setExperienceOrg} placeholder="Podés dejarlo vacío" />
-            <Field label="Período" value={experiencePeriod} onChangeText={setExperiencePeriod} placeholder="Ej. 2023 – 2025" />
-            <Field label="Descripción del trabajo" value={experienceDescription} onChangeText={setExperienceDescription} placeholder="Tareas realizadas, herramientas y resultados" multiline />
-            <ActionButton title="Guardar experiencia" onPress={addExperience} loading={busy} />
-          </Card>
-          {experiences.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.role_title}</Text><Text style={styles.body}>{item.organization_name || "Trabajo independiente"} · {item.period || "Período no indicado"}</Text><Text style={styles.body}>{item.description}</Text><ExperiencePhotosField experienceId={item.id} supabase={supabase} /></Card>)}
-          {experiences.length === 0 && <Empty text="Todavía no cargaste experiencias." />}
-        </>}
-        {tab === "Habilidades" && <>
-          <Text style={styles.heading}>Habilidades</Text><Text style={styles.muted}>Podés declarar lo que sabés hacer sin presentar certificados. La evidencia se distingue de la habilidad declarada.</Text>
-          <Card><Text style={styles.cardTitle}>Agregar habilidad</Text><Field label="Habilidad u oficio" value={skillName} onChangeText={setSkillName} placeholder="Ej. Mampostería, electricidad, soldadura" />
-            <Text style={styles.label}>Nivel</Text><View style={styles.choiceRow}>{["Inicial","Intermedio","Avanzado"].map((v) => <Choice key={v} label={v} active={skillLevel===v} onPress={() => setSkillLevel(v)} />)}</View>
-            <ActionButton title="Agregar habilidad" onPress={addSkill} loading={busy} /></Card>
-          {skills.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.skill_name}</Text><Text style={styles.body}>{item.level} · {item.evidence === "declared" ? "Declarada por vos" : item.evidence}</Text></Card>)}
-          {skills.length===0 && <Empty text="Todavía no agregaste habilidades." />}
-        </>}
-
-        {tab === "Formación" && <>
-          <Text style={styles.heading}>Formación</Text>
-          <Text style={styles.muted}>Registrá estudios, cursos y capacitaciones. Podés declararlos aunque todavía no tengas un certificado para adjuntar.</Text>
-          <Card>
-            <Text style={styles.cardTitle}>Agregar formación</Text>
-            <Field label="Estudio o curso *" value={educationProgram} onChangeText={setEducationProgram} placeholder="Ej. Curso de instalaciones eléctricas" />
-            <Field label="Institución" value={educationInstitution} onChangeText={setEducationInstitution} placeholder="Nombre de la institución" />
-            <Field label="Período" value={educationPeriod} onChangeText={setEducationPeriod} placeholder="Ej. 2024 – 2025" />
-            <Field label="Descripción" value={educationDescription} onChangeText={setEducationDescription} placeholder="Temas, especialidad o conocimientos adquiridos" multiline />
-            <ActionButton title="Guardar formación" onPress={addEducation} loading={busy} />
-          </Card>
-          {education.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.program}</Text><Text style={styles.body}>{item.institution || "Institución no indicada"} · {item.period || "Período no indicado"}</Text><Text style={styles.body}>{item.description}</Text><Text style={styles.helper}>Declarada por vos</Text></Card>)}
-          {education.length===0 && <Empty text="Todavía no agregaste estudios o cursos." />}
-        </>}
+        {tab === "Experiencia" && <ExperiencesSection experiences={experiences} experienceTitle={experienceTitle} setExperienceTitle={setExperienceTitle} experienceOrg={experienceOrg} setExperienceOrg={setExperienceOrg} experiencePeriod={experiencePeriod} setExperiencePeriod={setExperiencePeriod} experienceDescription={experienceDescription} setExperienceDescription={setExperienceDescription} addExperience={addExperience} busy={busy} supabaseClient={supabase} />}
+        {tab === "Habilidades" && <SkillsSection skills={skills} skillName={skillName} setSkillName={setSkillName} skillLevel={skillLevel} setSkillLevel={setSkillLevel} addSkill={addSkill} busy={busy} />}
+        {tab === "Formación" && <EducationSection education={education} educationProgram={educationProgram} setEducationProgram={setEducationProgram} educationInstitution={educationInstitution} setEducationInstitution={setEducationInstitution} educationPeriod={educationPeriod} setEducationPeriod={setEducationPeriod} educationDescription={educationDescription} setEducationDescription={setEducationDescription} addEducation={addEducation} busy={busy} />}
         {tab === "Oportunidades" && <>
           <Text style={styles.heading}>Oportunidades</Text><Text style={styles.muted}>Búsquedas de empleo y contrataciones para obras o servicios.</Text>
           <Card><Text style={styles.cardTitle}>Publicar una oportunidad</Text><View style={styles.choiceRow}><Choice label="Empleo" active={opportunityType==="employment"} onPress={() => setOpportunityType("employment")} /><Choice label="Obra o servicio" active={opportunityType==="service"} onPress={() => setOpportunityType("service")} /></View>
