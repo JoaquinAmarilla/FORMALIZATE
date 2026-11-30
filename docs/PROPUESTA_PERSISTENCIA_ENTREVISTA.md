@@ -34,9 +34,7 @@ create table public.worker_interviews (
   status text not null default 'in_progress'
     check (status in ('in_progress', 'ready_for_review', 'completed', 'abandoned')),
   current_question_id text not null default 'intro',
-  profile_proposal jsonb,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
   completed_at timestamptz,
   unique (profile_id, script_version)
 );
@@ -75,6 +73,10 @@ on public.worker_interviews for update to authenticated
 using ((select auth.uid()) = profile_id)
 with check ((select auth.uid()) = profile_id);
 
+create policy "Workers delete their own interviews"
+on public.worker_interviews for delete to authenticated
+using ((select auth.uid()) = profile_id);
+
 create policy "Workers read their own interview answers"
 on public.worker_interview_answers for select to authenticated
 using (
@@ -108,8 +110,19 @@ with check (
   )
 );
 
-grant select, insert, update on public.worker_interviews to authenticated;
-grant select, insert, update on public.worker_interview_answers to authenticated;
+create policy "Workers delete their own interview answers"
+on public.worker_interview_answers for delete to authenticated
+using (
+  exists (
+    select 1 from public.worker_interviews i
+    where i.id = interview_id and i.profile_id = (select auth.uid())
+  )
+);
+
+-- El estado de la entrevista es metadato del flujo, no autorización
+-- para publicar un perfil ni modificar datos de terceros.
+grant select, insert, update, delete on public.worker_interviews to authenticated;
+grant select, insert, update, delete on public.worker_interview_answers to authenticated;
 ```
 
 ## 4. Seguridad y reglas de aplicación
@@ -118,6 +131,9 @@ grant select, insert, update on public.worker_interview_answers to authenticated
 - Las respuestas no tienen políticas para `anon`; no son públicas.
 - La app realiza upsert por `(interview_id, question_id)`, por lo que reintentar el guardado no duplica respuestas.
 - La app solo marca `is_confirmed = true` después de que la persona revise el texto.
+- `status` es estado de navegación del propio trabajador; nunca debe usarse como prueba de verificación, certificación ni autorización para publicar.
+- El resumen se reconstruye desde las respuestas guardadas; no se duplica en un JSON editable ni se trata como dato verificado.
+- El trabajador puede borrar su entrevista; las respuestas se eliminan en cascada. Esto permite reiniciar el recorrido y atender solicitudes de eliminación.
 - No se permite cambiar el dueño de una entrevista ni mover respuestas entre entrevistas.
 - No se guarda audio en estas tablas. En la primera fase se persiste texto confirmado y borrador escrito.
 - El cliente no puede marcar una propuesta como publicada: la aplicación debe mostrar revisión explícita y aplicar solo los campos aprobados.
@@ -131,7 +147,8 @@ grant select, insert, update on public.worker_interview_answers to authenticated
 3. Guardar cada respuesta al avanzar y al volver; mantener la última respuesta confirmada si falla una nueva escritura.
 4. No avanzar cuando el guardado falla. Mostrar un mensaje claro y permitir reintentar.
 5. Al terminar las preguntas, cambiar a `ready_for_review`.
-6. Al aprobar el resumen, persistir los cambios permitidos en `profiles` y `profile_skills` y marcar `completed` en una operación transaccional/servidor controlada. No crear experiencias laborales automáticamente.
+6. Al aprobar el resumen, persistir solo los campos que el trabajador aceptó en `profiles` y `profile_skills`. No crear experiencias laborales automáticamente.
+7. Marcar `completed` solo como estado de navegación después de guardar los cambios aceptados; nunca usar ese valor como evidencia de validación externa.
 
 ## 6. Compatibilidad con el esquema actual
 
@@ -156,4 +173,11 @@ La auditoría de solo lectura confirmó:
 
 ## 8. Límite de esta entrega
 
-Este documento no crea tablas, no aplica políticas, no modifica producción y no consume servicios externos. La migración real se preparará con la herramienta de migraciones de Supabase y se revisará antes de cualquier aplicación.
+El SQL se ejecutó únicamente dentro de una transacción de prueba que terminó en `ROLLBACK`; la ejecución no dejó tablas ni políticas en producción. La comprobación de esquema posterior debe confirmar que ambos nombres de tabla siguen ausentes. Este documento no aplica cambios persistentes ni consume servicios externos. La migración versionada real se preparará con la herramienta de migraciones de Supabase y se revisará antes de cualquier aplicación.
+
+
+## 9. Validación realizada
+
+- Se ejecutó el DDL propuesto en una transacción con `ROLLBACK` para comprobar sintaxis y compatibilidad de constraints/policies.
+- No se hizo `COMMIT`, no se aplicó migración y no se alteró el esquema persistente.
+- Antes de implementar se debe volver a validar la versión de CLI y generar el archivo de migración mediante `supabase migration new`, según las instrucciones de Supabase.
