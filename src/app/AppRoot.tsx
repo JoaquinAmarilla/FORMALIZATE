@@ -46,6 +46,7 @@ export function AppRoot() {
   const [onboardingStage, setOnboardingStage] = useState<"interview" | "review" | null>(null);
   const [interviewAnswers, setInterviewAnswers] = useState<WorkerInterviewAnswers>({});
   const [profileIntroduction, setProfileIntroduction] = useState("");
+  const [interviewQuestionIndex, setInterviewQuestionIndex] = useState(0);
   const { session, booting } = useAuthSession();
   const userId = session?.user.id;
   const onboardingStorageKey = userId ? `formalizate:onboarding:${userId}` : null;
@@ -61,9 +62,10 @@ export function AppRoot() {
       if (!active) return;
       if (raw) {
         try {
-          const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review" };
+          const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review"; questionIndex?: number };
           if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(draft.answers);
           if (typeof draft.introduction === "string") setProfileIntroduction(draft.introduction);
+          if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 5) setInterviewQuestionIndex(draft.questionIndex!);
           setOnboardingStage(draft.stage === "review" ? "review" : "interview");
         } catch {
           setOnboardingStage("interview");
@@ -77,10 +79,10 @@ export function AppRoot() {
 
   useEffect(() => {
     if (!onboardingStorageKey || !onboardingStage) return;
-    void SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: onboardingStage })).catch(() => {
+    void SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: onboardingStage, questionIndex: interviewQuestionIndex })).catch(() => {
       Alert.alert("No se pudo guardar el avance", "Tus respuestas siguen en pantalla, pero no se pudo guardar una copia segura en este dispositivo.");
     });
-  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction]);
+  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction, interviewQuestionIndex]);
 
   const syncProfileForm = useCallback((loaded: Profile | null) => {
     setFullName(loaded?.full_name ?? "");
@@ -150,7 +152,7 @@ export function AppRoot() {
 
   if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
 
-  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
+  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
     setInterviewAnswers(answers);
     const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\n\n");
     setProfileIntroduction(intro);
