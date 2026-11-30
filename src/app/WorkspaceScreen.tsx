@@ -38,7 +38,7 @@ interface WorkspaceScreenProps {
   opportunityTitle: string; setOpportunityTitle: (value: string) => void; opportunityDescription: string; setOpportunityDescription: (value: string) => void;
   opportunityLocation: string; setOpportunityLocation: (value: string) => void; opportunitySkills: string; setOpportunitySkills: (value: string) => void;
   peopleNeeded: string; setPeopleNeeded: (value: string) => void; publishOpportunity: () => Promise<void>; opportunities: Opportunity[];
-  applyMessage: string; setApplyMessage: (value: string) => void; applyToOpportunity: (id: string) => Promise<void>;
+  applyToOpportunity: (id: string, message: string) => Promise<void>;
   references: Reference[]; setReferencePublication: (id: string, accepted: boolean) => Promise<void>;
 }
 
@@ -114,7 +114,7 @@ function opportunityProps(p: WorkspaceScreenProps) {
     opportunityLocation:p.opportunityLocation, setOpportunityLocation:p.setOpportunityLocation,
     opportunitySkills:p.opportunitySkills, setOpportunitySkills:p.setOpportunitySkills,
     peopleNeeded:p.peopleNeeded, setPeopleNeeded:p.setPeopleNeeded, publishOpportunity:p.publishOpportunity,
-    opportunities:p.opportunities, applyMessage:p.applyMessage, setApplyMessage:p.setApplyMessage,
-    applyToOpportunity:p.applyToOpportunity, applications:p.applications, busy:p.busy,
+    opportunities:p.opportunities, applyToOpportunity:p.applyToOpportunity,
+    applications:p.applications, busy:p.busy,
   };
 }
