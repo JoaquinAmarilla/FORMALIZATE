@@ -1,19 +1,11 @@
-type Env = {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  FORMALIZAR: R2Bucket;
-};
-
-type AuthenticatedUser = { id: string };
-
-const CORS_HEADERS: Record<string, string> = {
+const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type, apikey",
   "Access-Control-Max-Age": "86400",
 };
 
-function json(data: unknown, status = 200, headers: HeadersInit = {}) {
+function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
@@ -24,12 +16,12 @@ function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   });
 }
 
-function hasRequiredBindings(env: Env): boolean {
+function hasRequiredBindings(env) {
   return Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.FORMALIZAR);
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request, env) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -43,20 +35,20 @@ export default {
       const token = authorization.startsWith("Bearer ")
         ? authorization.slice("Bearer ".length)
         : "";
-      const headers = (extra: Record<string, string> = {}): HeadersInit => ({
+      const headers = (extra = {}) => ({
         apikey: env.SUPABASE_ANON_KEY,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
         ...extra,
       });
 
-      let user: AuthenticatedUser | null = null;
+      let user = null;
       if (token) {
         const authResponse = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
           headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
         });
         if (authResponse.ok) {
-          const authPayload: unknown = await authResponse.json();
+          const authPayload = await authResponse.json();
           if (typeof authPayload === "object" && authPayload !== null &&
               "id" in authPayload && typeof authPayload.id === "string") {
             user = { id: authPayload.id };
@@ -92,7 +84,7 @@ export default {
           { headers: headers() },
         );
         if (!experienceResponse.ok) return json({ error: "Could not validate experience ownership" }, 502);
-        const experienceRows: unknown = await experienceResponse.json();
+        const experienceRows = await experienceResponse.json();
         if (!Array.isArray(experienceRows) || experienceRows.length === 0) {
           return json({ error: "Experience not found or not owned by this user" }, 403);
         }
@@ -126,7 +118,7 @@ export default {
             : "Could not save media metadata" }, conflict ? 409 : 502);
         }
 
-        const metadataPayload: unknown = await metadataResponse.json();
+        const metadataPayload = await metadataResponse.json();
         const firstRecord = Array.isArray(metadataPayload) ? metadataPayload[0] : null;
         return json({ media: firstRecord ?? null }, 201);
       }
@@ -142,7 +134,7 @@ export default {
         if (!Array.isArray(rows) || rows.length === 0) {
           return json({ error: "Media not found or access denied" }, 404);
         }
-        const record = rows[0] as { storage_path?: unknown; visibility?: unknown };
+        const record = rows[0];
         if (typeof record.storage_path !== "string") return json({ error: "Media metadata is invalid" }, 502);
         const object = await env.FORMALIZAR.get(record.storage_path);
         if (!object) return json({ error: "Stored object not found" }, 404);
@@ -165,7 +157,7 @@ export default {
         if (!Array.isArray(rows) || rows.length === 0) {
           return json({ error: "Media not found or access denied" }, 404);
         }
-        const record = rows[0] as { storage_path?: unknown };
+        const record = rows[0];
         if (typeof record.storage_path !== "string") return json({ error: "Media metadata is invalid" }, 502);
         const deleteResponse = await fetch(
           `${env.SUPABASE_URL}/rest/v1/experience_media?id=eq.${encodeURIComponent(mediaMatch[1])}`,
