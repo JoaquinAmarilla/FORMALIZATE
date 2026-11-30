@@ -193,3 +193,23 @@ La lectura del historial remoto de Supabase devolvió estas versiones aplicadas:
 - `20261130021102` — `limit_experience_media_to_ten`
 
 En el repositorio, los archivos correspondientes visibles tienen prefijos `20261130010000` y `20261130021500`, que no coinciden con las versiones remotas. Esto indica una posible divergencia entre los nombres locales y el historial aplicado. No conviene crear ni aplicar otra migración hasta reconciliar ese historial con Supabase CLI; de lo contrario se corre el riesgo de duplicar o desordenar cambios. Esta reconciliación debe hacerse sin crear una rama de base de datos ni incurrir en cargos.
+
+## 11. Primer componente de interfaz (aislado)
+
+Se agregó `src/features/onboarding/components/WorkerInterviewScreen.tsx` como componente visual independiente en la rama `feat/worker-onboarding-ux`.
+
+Incluye:
+- Una pregunta por pantalla y barra de progreso.
+- La pregunta inicial aprobada y las cuatro preguntas de seguimiento definidas como borrador.
+- Respuestas en lenguaje libre, con límite de 2.000 caracteres por pregunta.
+- Navegación anterior/continuar y acción final para pasar a revisión.
+- Diseño adaptable con desplazamiento, teclado y etiquetas de accesibilidad.
+
+**Límites deliberados de este primer componente:**
+- Todavía no está conectado a `AppRoot` ni a Supabase.
+- Recibe las respuestas desde el componente padre; por sí solo no persiste ni garantiza autosave.
+- No se debe presentar a trabajadores como una entrevista terminada hasta integrar el guardado y recuperación de borradores.
+- Esta iteración es solo texto. La grabación de audio y su transcripción quedan fuera hasta resolver privacidad, permisos y un mecanismo que no agregue costos.
+- Las preguntas de seguimiento siguen siendo editables como contenido de producto; solo la primera pregunta está confirmada literalmente por el usuario.
+
+El siguiente paso técnico es reconciliar el historial de migraciones y preparar la persistencia; después integrar este componente con estados de carga/error y una pantalla de revisión antes de modificar el perfil.
