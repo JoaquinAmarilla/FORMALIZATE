@@ -53,7 +53,7 @@ export function WorkspaceScreen(p: WorkspaceScreenProps) {
         <View><Text style={styles.brandSmall}>Formalizate</Text><Text style={styles.topSubtitle}>Tu trabajo merece ser reconocido</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar sesión" onPress={() => void p.signOut()}><Text style={styles.logout}>Salir</Text></Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {p.busy && <View style={styles.loading}><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>Actualizando…</Text></View>}
         {p.tab === "Inicio" && <>
           <Text style={styles.heading}>Hola{p.profile?.full_name ? `, ${p.profile.full_name.split(" ")[0]}` : ""}</Text>
@@ -78,9 +78,9 @@ export function WorkspaceScreen(p: WorkspaceScreenProps) {
           <Text style={styles.muted}>Vos decidís qué información compartir.</Text>
           <Card>
             <Text style={styles.cardTitle}>{p.profile?.full_name || "Tu nombre"}</Text>
-            <Field label="¿A qué te dedicás?" value={p.headline || p.profile?.headline || ""} onChangeText={p.setHeadline} placeholder="Ej. Electricista, albañil, cocinera" />
-            <Field label="¿Dónde trabajás?" value={p.location || p.profile?.location || ""} onChangeText={p.setLocation} placeholder="Localidad, provincia" />
-            <Field label="Contá brevemente sobre vos" value={p.bio || p.profile?.bio || ""} onChangeText={p.setBio} placeholder="Qué trabajos hacés y qué experiencia tenés" multiline />
+            <Field label="¿A qué te dedicás?" value={p.headline} onChangeText={p.setHeadline} placeholder="Ej. Electricista, albañil, cocinera" />
+            <Field label="¿Dónde trabajás?" value={p.location} onChangeText={p.setLocation} placeholder="Localidad, provincia" />
+            <Field label="Contá brevemente sobre vos" value={p.bio} onChangeText={p.setBio} placeholder="Qué trabajos hacés y qué experiencia tenés" multiline />
             <ActionButton title="Guardar cambios" onPress={p.saveProfile} loading={p.busy} />
             <View style={styles.roleRow}><Text style={styles.body}>Mostrar mi perfil públicamente</Text><Switch value={p.profile?.is_public ?? false} onValueChange={p.togglePublic} trackColor={{ true: colors.primary }} /></View>
             <Text style={styles.helper}>Tu perfil empieza siendo privado. Podés hacerlo público cuando quieras.</Text>
