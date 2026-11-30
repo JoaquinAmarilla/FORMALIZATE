@@ -144,3 +144,12 @@ Criterios obligatorios para las pantallas nuevas:
 - Diseñar los componentes visuales reutilizables y sus pruebas de layout.
 
 Estas decisiones deben resolverse revisando el esquema real de Supabase, las políticas existentes y las capacidades del Worker. Este documento no presupone que ya existan tablas o columnas para almacenar la entrevista ni que el proveedor de transcripción esté seleccionado.
+
+## Estado de implementación (30/11/2026)
+
+- La entrevista escrita de cinco preguntas ya está conectada al registro de cuentas nuevas y a cuentas que conserven la marca de onboarding pendiente.
+- El avance se guarda localmente en SecureStore por usuario y puede recuperarse al volver a ingresar desde el mismo dispositivo. Todavía no existe sincronización del borrador entre dispositivos ni persistencia de respuestas en Supabase.
+- Al terminar, se muestra una revisión editable de la presentación construida con las respuestas iniciales. La persona confirma antes de guardar el texto en el perfil; el perfil queda privado por defecto y se activa el rol trabajador.
+- Esta primera integración no usa IA generativa ni afirma extraer habilidades automáticamente. Tampoco incluye grabación ni transcripción de audio.
+- El audio queda pendiente de una alternativa de transcripción que respete la restricción de no sumar costos. No se agregaron proveedores, APIs pagas ni nuevas dependencias para esta etapa.
+- La validación automatizada de TypeScript/Expo se ejecuta en CI; la prueba visual y funcional en Android sigue pendiente.
