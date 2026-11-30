@@ -153,3 +153,14 @@ Estas decisiones deben resolverse revisando el esquema real de Supabase, las pol
 - Esta primera integración no usa IA generativa ni afirma extraer habilidades automáticamente. Tampoco incluye grabación ni transcripción de audio.
 - El audio queda pendiente de una alternativa de transcripción que respete la restricción de no sumar costos. No se agregaron proveedores, APIs pagas ni nuevas dependencias para esta etapa.
 - La validación automatizada de TypeScript/Expo se ejecuta en CI; la prueba visual y funcional en Android sigue pendiente.
+
+
+## Rediseño de navegación (30/11/2026)
+
+- La navegación principal del trabajador se simplificó a cuatro destinos: **Inicio, Empleos, Publicar y Perfil**.
+- Inicio prioriza acciones concretas: completar la presentación, agregar un trabajo, declarar habilidades y buscar oportunidades.
+- Empleos muestra búsquedas de incorporación laboral y contrataciones por obra o servicio, sin mezclar el formulario de publicación en el recorrido del trabajador.
+- Publicar concentra la creación de oportunidades y se habilita al activar el rol Contratista o Contratante.
+- Perfil reúne presentación, visibilidad y configuración de roles. Experiencia, habilidades, formación y referencias quedan como subsecciones accesibles desde allí.
+- Los roles múltiples se mantienen: una cuenta puede seguir siendo trabajador, contratista y contratante.
+- Este cambio es una primera implementación estructural. Falta probarla visual y funcionalmente en Android, especialmente navegación inferior, teclado, escalado de texto y pantallas angostas. No se considera lista para distribución hasta completar esa validación.
