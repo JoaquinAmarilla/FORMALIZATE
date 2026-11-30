@@ -152,7 +152,7 @@ export function AppRoot() {
 
   if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
     setInterviewAnswers(answers);
-    const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n");
+    const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\n\n");
     setProfileIntroduction(intro);
     setOnboardingStage("review");
   }} onExit={() => Alert.alert("Salir de la entrevista", "Podés continuar más tarde. Tu avance queda guardado en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => void signOut() }])} saving={busy} />;
