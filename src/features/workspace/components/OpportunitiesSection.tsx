@@ -8,12 +8,13 @@ interface Props {
  opportunityTitle:string; setOpportunityTitle:(v:string)=>void; opportunityDescription:string; setOpportunityDescription:(v:string)=>void;
  opportunityLocation:string; setOpportunityLocation:(v:string)=>void; opportunitySkills:string; setOpportunitySkills:(v:string)=>void;
  peopleNeeded:string; setPeopleNeeded:(v:string)=>void; publishOpportunity:()=>Promise<void>; opportunities:Opportunity[];
- applyMessage:string; setApplyMessage:(v:string)=>void; applyToOpportunity:(id:string)=>Promise<void>; applications:string[]; busy:boolean;
+ applyToOpportunity:(id:string,message:string)=>Promise<void>; applications:string[]; busy:boolean;
  showPublisher?:boolean; showListings?:boolean;
 }
 type OpportunityFilter = "all" | "employment" | "service";
 export function OpportunitiesSection(p:Props) {
  const [filter,setFilter] = useState<OpportunityFilter>("all");
+ const [messages,setMessages] = useState<Record<string,string>>({});
  const visibleOpportunities = p.opportunities.filter(item => filter === "all" || item.type === filter);
  return (<>
  <Text style={styles.heading}>{p.showPublisher ? "Publicar" : "Oportunidades"}</Text>
@@ -30,7 +31,7 @@ export function OpportunitiesSection(p:Props) {
      {([{value:"all",label:"Todas"},{value:"employment",label:"Empleo"},{value:"service",label:"Obras y servicios"}] as const).map(item=><Pressable key={item.value} accessibilityRole="radio" accessibilityState={{selected:filter===item.value}} onPress={()=>setFilter(item.value)} style={[styles.filterChip,filter===item.value&&styles.filterChipActive]}><Text style={[styles.filterText,filter===item.value&&styles.filterTextActive]}>{item.label}</Text></Pressable>)}
    </View>
    {visibleOpportunities.map(item=><Card key={item.id}><Text style={styles.pill}>{item.type==="employment"?"BÚSQUEDA DE EMPLEO":"OBRA / SERVICIO"}</Text><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.body}>{item.location} · {item.people_needed} persona(s)</Text><Text style={styles.body}>{item.description}</Text>{item.skills?.length>0&&<Text style={styles.muted}>Habilidades: {item.skills.join(", ")}</Text>}
-   {item.publisher_id!==p.userId&&<><Field label="Mensaje para quien publica (opcional)" value={p.applyMessage} onChangeText={p.setApplyMessage} placeholder="Presentate brevemente" multiline/><ActionButton title={p.applications.includes(item.id)?"Ya te postulaste":"Postularme"} onPress={()=>void p.applyToOpportunity(item.id)} disabled={p.applications.includes(item.id)||p.busy}/></>}
+   {item.publisher_id!==p.userId&&<><Field label="Mensaje para quien publica (opcional)" value={messages[item.id] ?? ""} onChangeText={value=>setMessages(current=>({...current,[item.id]:value}))} placeholder="Presentate brevemente" multiline/><ActionButton title={p.applications.includes(item.id)?"Ya te postulaste":"Postularme"} onPress={()=>void p.applyToOpportunity(item.id,messages[item.id] ?? "")} disabled={p.applications.includes(item.id)||p.busy}/></>}
    {item.publisher_id===p.userId&&<Text style={styles.helper}>Publicada por vos</Text>}</Card>)}
    {visibleOpportunities.length===0 && <Empty text={filter==="all"?"Todavía no hay oportunidades publicadas. Volvé más tarde para ver nuevas búsquedas.":filter==="employment"?"No hay búsquedas de empleo para mostrar.":"No hay obras o servicios publicados para mostrar."}/>}
  </>}
