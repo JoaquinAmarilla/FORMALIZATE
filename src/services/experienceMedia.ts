@@ -2,6 +2,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 
 export const EXPERIENCE_MEDIA_API_URL =
   "https://formalizate-r2-api.formalizate-api.workers.dev";
+export const MAX_EXPERIENCE_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
 
 export type ExperienceMedia = {
   id: string;
@@ -56,8 +57,11 @@ export async function uploadExperiencePhoto(
   }
 
   const mimeType = asset.mimeType ?? "image/jpeg";
-  if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
-    throw new Error("Cada foto debe pesar 10 MB o menos.");
+  if (
+    asset.fileSize !== undefined &&
+    asset.fileSize > MAX_EXPERIENCE_PHOTO_SIZE_BYTES
+  ) {
+    throw new Error("Cada foto debe pesar 5 MB o menos.");
   }
   if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
     throw new Error("La foto debe estar en formato JPG, PNG o WebP.");
@@ -71,6 +75,10 @@ export async function uploadExperiencePhoto(
   }
 
   const file = await fileResponse.blob();
+  if (file.size < 1 || file.size > MAX_EXPERIENCE_PHOTO_SIZE_BYTES) {
+    throw new Error("Cada foto debe pesar entre 1 byte y 5 MB.");
+  }
+
   const formData = new FormData();
   formData.append("experience_id", experienceId);
   formData.append("visibility", "private");
