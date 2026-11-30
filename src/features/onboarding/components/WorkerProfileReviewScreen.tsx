@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../../../theme";
 
 type Props = {
@@ -41,12 +41,8 @@ export function WorkerProfileReviewScreen({
         <Text style={styles.note}>Lo que compartiste se considera información declarada por vos. No es una certificación ni una verificación externa.</Text>
       </ScrollView>
       <View style={styles.footer}>
-        <Text onPress={onBack} accessibilityRole="button" style={styles.back}>Volver a la entrevista</Text>
-        <Text
-          onPress={saving ? undefined : onConfirm}
-          accessibilityRole="button"
-          style={[styles.confirm, saving && styles.disabled]}
-        >{saving ? "Guardando…" : "Confirmar mi perfil"}</Text>
+        <Pressable accessibilityRole="button" onPress={onBack} style={styles.backButton}><Text style={styles.back}>Volver a la entrevista</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }} disabled={saving} onPress={onConfirm} style={[styles.confirmButton, saving && styles.disabled]}><Text style={styles.confirm}>{saving ? "Guardando…" : "Confirmar mi perfil"}</Text></Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -64,7 +60,9 @@ const styles = StyleSheet.create({
   input: { minHeight: 130, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, color: colors.text, backgroundColor: colors.background, fontSize: 16, lineHeight: 23, textAlignVertical: "top" },
   note: { color: colors.mutedText, fontSize: 13, lineHeight: 19, marginTop: 16 },
   footer: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.borderMuted, padding: 18, gap: 14 },
-  back: { color: colors.primary, fontSize: 15, fontWeight: "600", textAlign: "center", paddingVertical: 8 },
-  confirm: { backgroundColor: colors.primary, color: "#FFFFFF", overflow: "hidden", borderRadius: 14, textAlign: "center", paddingVertical: 16, fontSize: 16, fontWeight: "700" },
+  backButton: { alignSelf: "stretch", minHeight: 44, alignItems: "center", justifyContent: "center" },
+  back: { color: colors.primary, fontSize: 15, fontWeight: "600", textAlign: "center" },
+  confirmButton: { backgroundColor: colors.primary, borderRadius: 14, minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  confirm: { color: "#FFFFFF", textAlign: "center", fontSize: 16, fontWeight: "700" },
   disabled: { opacity: 0.55 },
 });
