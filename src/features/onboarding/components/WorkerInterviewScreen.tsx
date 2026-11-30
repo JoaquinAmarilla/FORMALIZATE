@@ -55,6 +55,8 @@ const questions = [
 
 type Props = {
   answers: WorkerInterviewAnswers;
+  currentIndex: number;
+  onChangeIndex: (index: number) => void;
   onChangeAnswer: (questionId: string, value: string) => void;
   onFinish: (answers: WorkerInterviewAnswers) => void;
   onExit: () => void;
@@ -63,12 +65,13 @@ type Props = {
 
 export function WorkerInterviewScreen({
   answers,
+  currentIndex,
+  onChangeIndex,
   onChangeAnswer,
   onFinish,
   onExit,
   saving = false,
 }: Props) {
-  const [currentIndex, setCurrentIndex] = useState(0);
   const question = questions[currentIndex];
   const isLast = currentIndex === questions.length - 1;
   const progress = Math.round(((currentIndex + 1) / questions.length) * 100);
@@ -78,7 +81,7 @@ export function WorkerInterviewScreen({
       onFinish(answers);
       return;
     }
-    setCurrentIndex((index) => Math.min(index + 1, questions.length - 1));
+    onChangeIndex(Math.min(currentIndex + 1, questions.length - 1));
   }
 
   return (
@@ -137,7 +140,7 @@ export function WorkerInterviewScreen({
           <Pressable
             accessibilityRole="button"
             disabled={saving}
-            onPress={() => setCurrentIndex((index) => Math.max(index - 1, 0))}
+            onPress={() => onChangeIndex(Math.max(currentIndex - 1, 0))}
             style={[styles.backButton, saving && styles.disabled]}
           >
             <Text style={styles.backText}>Anterior</Text>
