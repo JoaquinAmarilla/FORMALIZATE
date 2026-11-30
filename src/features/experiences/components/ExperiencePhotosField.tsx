@@ -116,7 +116,7 @@ export function ExperiencePhotosField({
       for (const asset of assets) {
         try {
           const photo = await uploadExperiencePhoto(supabase, experienceId, asset);
-          nextMedia = [...nextMedia, photo];
+          nextMedia = [...mediaRef.current, photo];
           updateMedia(nextMedia);
         } catch (error) {
           failed.push(
