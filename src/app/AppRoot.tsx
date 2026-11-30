@@ -153,11 +153,11 @@ export function AppRoot() {
       if (roles.includes(role)) {
         const { error } = await supabase.from("profile_roles").delete().eq("profile_id", userId).eq("role", role);
         if (error) throw error;
-        setRoles(roles.filter((item) => item !== role));
+        setRoles((current) => current.filter((item) => item !== role));
       } else {
         const { error } = await supabase.from("profile_roles").insert({ profile_id: userId, role });
         if (error) throw error;
-        setRoles([...roles, role]);
+        setRoles((current) => current.includes(role) ? current : [...current, role]);
       }
     } catch (error) { Alert.alert("No se pudo actualizar el rol", error instanceof Error ? error.message : "Intentá nuevamente."); }
     finally { setBusy(false); }
@@ -197,7 +197,7 @@ export function AppRoot() {
         period: experiencePeriod.trim(),
       }).select("id,role_title,organization_name,description,period").single();
       if (error) throw error;
-      setExperiences([data as Experience, ...experiences]);
+      setExperiences((current) => [data as Experience, ...current]);
       setExperienceTitle(""); setExperienceOrg(""); setExperienceDescription(""); setExperiencePeriod("");
       Alert.alert("Experiencia guardada", "Ahora podés adjuntar fotos como evidencia.");
     } catch (error) { Alert.alert("No se pudo guardar la experiencia", error instanceof Error ? error.message : "Intentá nuevamente."); }
@@ -212,7 +212,7 @@ export function AppRoot() {
         profile_id: userId, skill_name: skillName.trim(), level: skillLevel, evidence: "declared",
       }).select("id,skill_name,level,evidence").single();
       if (error) throw error;
-      setSkills([data as Skill, ...skills]); setSkillName("");
+      setSkills((current) => [data as Skill, ...current]); setSkillName("");
     } catch (error) { Alert.alert("No se pudo guardar la habilidad", error instanceof Error ? error.message : "Intentá nuevamente."); }
     finally { setBusy(false); }
   }
@@ -231,7 +231,7 @@ export function AppRoot() {
         description: educationDescription.trim(), evidence_status: "declared",
       }).select("id,institution,program,description,period,evidence_status").single();
       if (error) throw error;
-      setEducation([data as Education, ...education]);
+      setEducation((current) => [data as Education, ...current]);
       setEducationProgram(""); setEducationInstitution(""); setEducationPeriod(""); setEducationDescription("");
     } catch (error) {
       Alert.alert("No se pudo guardar la formación", error instanceof Error ? error.message : "Intentá nuevamente.");
@@ -255,7 +255,7 @@ export function AppRoot() {
         people_needed: Math.max(1, Number.parseInt(peopleNeeded, 10) || 1),
       }).select("id,type,title,description,location,skills,people_needed,publisher_id").single();
       if (error) throw error;
-      setOpportunities([data as Opportunity, ...opportunities]);
+      setOpportunities((current) => [data as Opportunity, ...current]);
       setOpportunityTitle(""); setOpportunityDescription(""); setOpportunityLocation(""); setOpportunitySkills("");
       Alert.alert("Publicación activa", "Tu oportunidad ya aparece en el listado.");
     } catch (error) { Alert.alert("No se pudo publicar", error instanceof Error ? error.message : "Intentá nuevamente."); }
@@ -270,7 +270,7 @@ export function AppRoot() {
         opportunity_id: opportunityId, applicant_id: userId, message: applyMessage.trim(),
       });
       if (error) throw error;
-      setApplications([...applications, opportunityId]); setApplyMessage("");
+      setApplications((current) => current.includes(opportunityId) ? current : [...current, opportunityId]); setApplyMessage("");
       Alert.alert("Postulación enviada", "El responsable de la oportunidad podrá verla.");
     } catch (error) { Alert.alert("No se pudo postular", error instanceof Error ? error.message : "Intentá nuevamente."); }
     finally { setBusy(false); }
@@ -282,7 +282,7 @@ export function AppRoot() {
         public_profile_accepted: accepted, status: accepted ? "accepted" : "declined",
       }).eq("id", referenceId);
       if (error) throw error;
-      setReferences(references.map((item) => item.id === referenceId ? { ...item, public_profile_accepted: accepted, status: accepted ? "accepted" : "declined" } : item));
+      setReferences((current) => current.map((item) => item.id === referenceId ? { ...item, public_profile_accepted: accepted, status: accepted ? "accepted" : "declined" } : item));
     } catch (error) { Alert.alert("No se pudo actualizar la referencia", error instanceof Error ? error.message : "Intentá nuevamente."); }
   }
 
