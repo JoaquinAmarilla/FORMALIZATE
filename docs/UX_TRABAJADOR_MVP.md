@@ -1,7 +1,7 @@
 # Experiencia del trabajador y entrevista inicial
 
-**Estado:** propuesta de experiencia de usuario basada en requisitos acordados.  
-**Alcance:** definición funcional previa a la implementación. No autoriza todavía cambios de esquema ni migraciones.
+**Estado:** definición funcional en evolución; primera pregunta aprobada y modalidad de audio propuesta para el MVP.  
+**Alcance:** diseño previo a la implementación. Los cambios de esquema, proveedores de IA y políticas de retención requieren una revisión técnica y de privacidad antes de ejecutarse.
 
 ## 1. Objetivo
 
@@ -13,18 +13,18 @@ La primera experiencia debe sentirse como una conversación breve y guiada, no c
 
 1. **Crear cuenta o ingresar.** El nombre capturado durante el registro se reutiliza; no se vuelve a pedir sin necesidad.
 2. **Bienvenida.** Explicar en pocas palabras que Formalizate ayuda a mostrar lo que la persona sabe hacer y conectar ese perfil con oportunidades.
-3. **Entrevista inicial.** Objetivo de 3 a 5 minutos, una pregunta por pantalla, lenguaje cotidiano y ejemplos opcionales.
+3. **Entrevista inicial.** Objetivo de 3 a 5 minutos, una pregunta por pantalla, lenguaje cotidiano y ejemplos opcionales. La persona puede responder escribiendo o grabando audio; ninguna modalidad es obligatoria.
 4. **Revisión del perfil propuesto.** Formalizate organiza las respuestas en una presentación y una primera lista de habilidades. La persona puede corregir antes de guardar.
 5. **Perfil creado.** Mostrar un resultado entendible y explicar qué información quedó declarada y qué todavía no está respaldada.
 6. **Completar cuando quiera.** Recién después ofrecer agregar experiencias concretas, fotos, referencias, formación y otros detalles. No bloquear el perfil si la persona decide hacerlo más adelante.
 
 La entrevista no debe impedir que una persona vuelva atrás, salga y continúe después. El mecanismo de guardado y recuperación se definirá junto con el modelo de datos antes de implementarse.
 
-## 3. Guion inicial propuesto
+## 3. Guion inicial
 
-Las preguntas siguientes son una propuesta de redacción para validar. Mantienen el objetivo funcional acordado, pero no se consideran todavía un cuestionario cerrado.
+La primera pregunta está aprobada. Las preguntas siguientes siguen siendo borradores para validar con pruebas de uso.
 
-1. **¿En qué tipo de trabajos tenés experiencia o qué cosas sabés hacer?**  
+1. **Contame un poco sobre vos y los trabajos que sabés hacer.**  
    Ejemplos orientativos: construcción, electricidad, limpieza, cocina, cuidado de personas, reparto, mantenimiento, administración, otros.
 2. **¿Qué tareas hacés o hiciste en esos trabajos?**  
    Permitir respuesta libre y selección de sugerencias relacionadas.
@@ -44,7 +44,10 @@ Las preguntas siguientes son una propuesta de redacción para validar. Mantienen
 - Permitir omitir una pregunta cuando no corresponda.
 - No inferir certificaciones ni experiencia formal a partir de una respuesta.
 - No asignar automáticamente un nivel de dominio definitivo. La lógica de niveles por habilidad sigue pendiente de diseño y validación.
-- La IA de voz queda fuera de esta etapa. La primera versión de la entrevista será escrita.
+- La respuesta escrita y la respuesta por audio deben ofrecerse como alternativas equivalentes.
+- En el MVP, el audio se convierte a texto; la persona debe poder revisar y corregir la transcripción antes de continuar.
+- La grabación no debe publicarse ni convertirse directamente en datos del perfil sin revisión y confirmación del trabajador.
+- La conversación de voz en tiempo real y las repreguntas generadas dinámicamente por IA quedan fuera del primer alcance.
 
 ## 4. Presentación de cada pantalla
 
@@ -53,7 +56,8 @@ Cada paso de entrevista debe incluir:
 - Indicador de avance claro (por ejemplo, «Pregunta 2 de 5»).
 - Pregunta principal breve y legible.
 - Una explicación o ejemplo opcional, visualmente secundario.
-- Campo o controles apropiados a la pregunta.
+- Campo de texto y una opción clara para grabar audio; el usuario puede elegir cualquiera de las dos modalidades.
+- Si se usa audio: controles visibles para iniciar, detener, escuchar/revisar, descartar y volver a grabar; estado de transcripción y manejo de errores.
 - Acción principal «Continuar».
 - Acción secundaria «Volver».
 - Opción «Ahora no» cuando la pregunta sea opcional.
@@ -116,6 +120,7 @@ Criterios obligatorios para las pantallas nuevas:
 - La entrevista presenta una pregunta por pantalla y se completa en un recorrido corto.
 - Se puede volver a una pregunta anterior sin perder las respuestas.
 - Se puede salir y recuperar el avance, una vez implementado el guardado persistente.
+- Cada pregunta admite respuesta escrita o audio; la transcripción se puede corregir antes de confirmar.
 - El perfil propuesto se puede revisar y corregir antes de confirmarlo.
 - Terminar la entrevista no exige agregar una experiencia, una referencia ni una foto.
 - El flujo permite declarar trabajo informal, independiente y para particulares.
@@ -128,9 +133,14 @@ Criterios obligatorios para las pantallas nuevas:
 ## 10. Decisiones técnicas pendientes antes de implementar
 
 - Definir dónde y cómo se guardan las respuestas parciales y finales de la entrevista.
+- Seleccionar e integrar un proveedor de transcripción compatible con español rioplatense; verificar precisión con voces, acentos y ruido reales antes de elegirlo.
+- Definir duración máxima, tamaño máximo, formatos aceptados, límites de uso y comportamiento ante mala conexión.
+- Definir consentimiento explícito, propósito, retención y eliminación del audio original. Preferir no conservar el audio después de completar la transcripción, salvo que exista una necesidad aprobada.
+- Mantener las credenciales del proveedor exclusivamente en backend; la app móvil nunca debe contener claves privadas.
+- Resolver si el audio se procesa temporalmente desde el Worker o si necesita almacenamiento temporal en R2; no asumir que R2 es obligatorio.
 - Definir el vínculo entre respuestas, habilidades sugeridas y presentación profesional.
 - Definir cómo se migra la experiencia de cuentas que ya existen para no obligarlas a repetir el onboarding.
 - Definir reglas de consentimiento y publicación del perfil generado.
 - Diseñar los componentes visuales reutilizables y sus pruebas de layout.
 
-Estas decisiones deben resolverse revisando el esquema real de Supabase y las políticas existentes. Este documento no presupone que ya existan tablas o columnas para almacenar la entrevista.
+Estas decisiones deben resolverse revisando el esquema real de Supabase, las políticas existentes y las capacidades del Worker. Este documento no presupone que ya existan tablas o columnas para almacenar la entrevista ni que el proveedor de transcripción esté seleccionado.
