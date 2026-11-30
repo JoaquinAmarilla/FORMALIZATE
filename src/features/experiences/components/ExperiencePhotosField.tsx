@@ -20,6 +20,8 @@ import {
   type SupabaseSessionProvider,
 } from "../../../services/experienceMedia";
 
+const MAX_PHOTOS_PER_EXPERIENCE = 10;
+
 type ExperiencePhotosFieldProps = {
   experienceId: string;
   supabase: SupabaseSessionProvider;
@@ -30,13 +32,18 @@ type ExperiencePhotosFieldProps = {
 export function ExperiencePhotosField({
   experienceId,
   supabase,
-  initialMedia = [],
+  initialMedia,
   onMediaChange,
 }: ExperiencePhotosFieldProps) {
-  const [media, setMedia] = useState(initialMedia);
+  const [media, setMedia] = useState<ExperienceMedia[]>(initialMedia ?? []);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const remainingSlots = Math.max(0, MAX_PHOTOS_PER_EXPERIENCE - media.length);
+
+  useEffect(() => {
+    setMedia(initialMedia ?? []);
+  }, [experienceId, initialMedia]);
 
   useEffect(() => {
     let isMounted = true;
@@ -58,6 +65,11 @@ export function ExperiencePhotosField({
   }
 
   async function selectAndUploadPhotos() {
+    if (remainingSlots === 0) {
+      Alert.alert("Límite alcanzado", "Podés agregar hasta 10 fotos por experiencia.");
+      return;
+    }
+
     setIsUploading(true);
 
     try {
@@ -79,6 +91,14 @@ export function ExperiencePhotosField({
 
       if (selection.canceled || selection.assets.length === 0) return;
 
+      const assets = selection.assets.slice(0, remainingSlots);
+      if (selection.assets.length > remainingSlots) {
+        Alert.alert(
+          "Límite de fotos",
+          `Podés agregar ${remainingSlots} foto(s) más. Vamos a cargar las primeras ${remainingSlots} seleccionadas.`,
+        );
+      }
+
       const { data, error } = await supabase.auth.getSession();
       if (error) throw new Error(error.message);
       if (!data.session?.access_token) {
@@ -86,14 +106,14 @@ export function ExperiencePhotosField({
       }
 
       setAccessToken(data.session.access_token);
-      const uploaded: ExperienceMedia[] = [];
+      let nextMedia = media;
       const failed: string[] = [];
 
-      for (const asset of selection.assets) {
+      for (const asset of assets) {
         try {
           const photo = await uploadExperiencePhoto(supabase, experienceId, asset);
-          uploaded.push(photo);
-          updateMedia([...media, ...uploaded]);
+          nextMedia = [...nextMedia, photo];
+          updateMedia(nextMedia);
         } catch (error) {
           failed.push(
             error instanceof Error ? error.message : "No se pudo subir una foto.",
@@ -103,9 +123,9 @@ export function ExperiencePhotosField({
 
       if (failed.length > 0) {
         Alert.alert(
-          uploaded.length > 0 ? "Carga parcial" : "No se pudieron subir las fotos",
-          uploaded.length > 0
-            ? `${uploaded.length} foto(s) se guardaron. ${failed.length} no se pudieron subir: ${failed[0]}`
+          nextMedia.length > media.length ? "Carga parcial" : "No se pudieron subir las fotos",
+          nextMedia.length > media.length
+            ? `${nextMedia.length - media.length} foto(s) se guardaron. ${failed.length} no se pudieron subir: ${failed[0]}`
             : failed[0],
         );
       }
@@ -149,7 +169,7 @@ export function ExperiencePhotosField({
     <View style={styles.container}>
       <View style={styles.heading}>
         <Text style={styles.title}>Fotos de la experiencia</Text>
-        <Text style={styles.counter}>{media.length}</Text>
+        <Text style={styles.counter}>{media.length}/{MAX_PHOTOS_PER_EXPERIENCE}</Text>
       </View>
       <Text style={styles.description}>
         Mostrá trabajos realizados y resultados concretos. Las fotos se guardan
@@ -195,22 +215,24 @@ export function ExperiencePhotosField({
 
       <Pressable
         accessibilityRole="button"
-        disabled={isUploading}
+        disabled={isUploading || remainingSlots === 0}
         onPress={() => void selectAndUploadPhotos()}
         style={({ pressed }) => [
           styles.addButton,
           pressed && styles.addButtonPressed,
-          isUploading && styles.addButtonDisabled,
+          (isUploading || remainingSlots === 0) && styles.addButtonDisabled,
         ]}
       >
         {isUploading ? (
           <ActivityIndicator color="#FFFFFF" />
         ) : (
-          <Text style={styles.addButtonText}>＋ Agregar fotos</Text>
+          <Text style={styles.addButtonText}>
+            {remainingSlots === 0 ? "Límite de fotos alcanzado" : "＋ Agregar fotos"}
+          </Text>
         )}
       </Pressable>
       <Text style={styles.helper}>
-        JPG, PNG o WebP · Hasta 10 MB por foto
+        JPG, PNG o WebP · Hasta 5 MB por foto · {remainingSlots} disponibles
       </Text>
     </View>
   );
