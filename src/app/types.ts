@@ -1,5 +1,5 @@
 export type Role = "worker" | "contractor" | "hirer";
-export type Tab = "Inicio" | "Experiencia" | "Habilidades" | "Formación" | "Oportunidades" | "Referencias";
+export type Tab = "Inicio" | "Empleos" | "Publicar" | "Perfil" | "Experiencia" | "Habilidades" | "Formación" | "Referencias";
 export type Profile = { id: string; full_name: string; headline: string; location: string; bio: string; is_public: boolean };
 export type Experience = { id: string; role_title: string; organization_name: string; description: string; period: string };
 export type Skill = { id: string; skill_name: string; level: "Inicial" | "Intermedio" | "Avanzado"; evidence: "declared" | "supported" | "certified" };
@@ -29,7 +29,6 @@ function parseRows<T>(value: unknown, parser: (item: unknown) => T): T[] {
   if (!Array.isArray(value)) throw new Error("La respuesta del servidor no es una lista válida.");
   return value.map(parser);
 }
-
 export function parseProfile(value: unknown): Profile | null {
   if (value === null) return null;
   const row = record(value); if (!row) throw new Error("Perfil inválido recibido del servidor.");
@@ -40,7 +39,7 @@ export function parseRole(value: unknown): Role {
   return enumField(row,"role",["worker","contractor","hirer"] as const);
 }
 export function parseExperience(value: unknown): Experience {
-  const row=record(value); if(!row) throw new Error("Experiencia inválida recibida del servidor.");
+  const row=record(value); if(!row) throw new Error("Experiencia inválida recibido del servidor.");
   return {id:stringField(row,"id"),role_title:stringField(row,"role_title"),organization_name:stringField(row,"organization_name"),description:stringField(row,"description"),period:stringField(row,"period")};
 }
 export function parseSkill(value: unknown): Skill {
