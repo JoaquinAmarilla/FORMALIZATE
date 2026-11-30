@@ -1,9 +1,28 @@
 {
   "expo": {
     "name": "Formalizate",
-    "slug": "formalizate",
+    "slug": "joaquin-a",
+    "owner": "formalizar",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Formalizate necesita acceso a tus fotos para adjuntar imágenes a tus experiencias laborales.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bb2a7724-5fc7-49d2-8ad5-812f2ce5d39a"
+      }
+    },
+    "android": {
+      "package": "com.formalizar.formalizate"
+    }
   }
 }

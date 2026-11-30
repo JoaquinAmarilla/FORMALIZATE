@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - chore/mobile-app-foundation
   push:
     branches:
       - main
@@ -23,7 +24,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Instalar dependencias
         run: npm install
