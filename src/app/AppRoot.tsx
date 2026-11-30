@@ -6,10 +6,9 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
-import { Field, Card, ActionButton, Choice, Empty } from "../components/ui/FormPrimitives";
 import { WorkspaceScreen } from "./WorkspaceScreen";
 import { styles } from "./appStyles";
-import { ExperiencePhotosField } from "../features/experiences/components/ExperiencePhotosField";
+import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 
 export function AppRoot() {
   const [session, setSession] = useState<Session | null>(null);
