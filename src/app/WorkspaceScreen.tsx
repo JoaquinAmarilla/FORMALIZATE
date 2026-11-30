@@ -6,13 +6,7 @@ import { ExperiencePhotosField } from "../features/experiences/components/Experi
 import { Field, Card, ActionButton, Choice, Empty } from "../components/ui/FormPrimitives";
 import { styles } from "./appStyles";
 
-type Role = "worker" | "contractor" | "hirer";
-type Tab = "Inicio" | "Experiencia" | "Habilidades" | "Formación" | "Oportunidades" | "Referencias";
-type Profile = { id: string; full_name: string; headline: string; location: string; bio: string; is_public: boolean };
-type Experience = { id: string; role_title: string; organization_name: string; description: string; period: string };
-type Skill = { id: string; skill_name: string; level: string; evidence: string };
-type Opportunity = { id: string; type: "employment" | "service"; title: string; description: string; location: string; skills: string[]; people_needed: number; publisher_id: string };
-type Reference = { id: string; relationship: string; message: string; status: string; public_profile_accepted: boolean };
+import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference } from "./types";
 const roleLabels: Record<Role, string> = { worker: "Trabajador", contractor: "Contratista", hirer: "Contratante" };
 const tabs: Tab[] = ["Inicio", "Experiencia", "Habilidades", "Formación", "Oportunidades", "Referencias"];
 
