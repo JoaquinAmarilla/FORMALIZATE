@@ -4,9 +4,7 @@ import { colors } from "../../../theme";
 type Props = {
   fullName: string;
   introduction: string;
-  skills: string;
   onChangeIntroduction: (value: string) => void;
-  onChangeSkills: (value: string) => void;
   onBack: () => void;
   onConfirm: () => void;
   saving: boolean;
@@ -15,9 +13,7 @@ type Props = {
 export function WorkerProfileReviewScreen({
   fullName,
   introduction,
-  skills,
   onChangeIntroduction,
-  onChangeSkills,
   onBack,
   onConfirm,
   saving,
@@ -40,17 +36,6 @@ export function WorkerProfileReviewScreen({
             placeholderTextColor={colors.placeholder}
             style={styles.input}
             maxLength={2000}
-          />
-          <Text style={styles.sectionLabel}>Habilidades que querés destacar (opcional)</Text>
-          <TextInput
-            accessibilityLabel="Editar habilidades"
-            multiline
-            value={skills}
-            onChangeText={onChangeSkills}
-            placeholder="Por ejemplo: instalaciones eléctricas, pintura, mantenimiento…"
-            placeholderTextColor={colors.placeholder}
-            style={[styles.input, styles.skillsInput]}
-            maxLength={1000}
           />
         </View>
         <Text style={styles.note}>Lo que compartiste se considera información declarada por vos. No es una certificación ni una verificación externa.</Text>
@@ -77,7 +62,6 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 20, fontWeight: "700", marginBottom: 20 },
   sectionLabel: { color: colors.text, fontSize: 14, fontWeight: "700", marginBottom: 8, marginTop: 10 },
   input: { minHeight: 130, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13, color: colors.text, backgroundColor: colors.background, fontSize: 16, lineHeight: 23, textAlignVertical: "top" },
-  skillsInput: { minHeight: 88 },
   note: { color: colors.mutedText, fontSize: 13, lineHeight: 19, marginTop: 16 },
   footer: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.borderMuted, padding: 18, gap: 14 },
   back: { color: colors.primary, fontSize: 15, fontWeight: "600", textAlign: "center", paddingVertical: 8 },
