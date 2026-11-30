@@ -156,7 +156,7 @@ export function AppRoot() {
     const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\n\n");
     setProfileIntroduction(intro);
     setOnboardingStage("review");
-  }} onExit={() => Alert.alert("Salir de la entrevista", "Podés continuar más tarde. Tu avance queda guardado en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => void signOut() }])} saving={busy} />;
+  }} onExit={() => Alert.alert("Salir de la entrevista", "Antes de cerrar la sesión vamos a guardar tus respuestas en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => { void (async () => { if (onboardingStorageKey) { try { await SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: "interview", questionIndex: interviewQuestionIndex })); } catch { Alert.alert("No se pudo guardar el avance", "No cerramos la sesión para evitar que pierdas tus respuestas. Revisá el espacio disponible e intentá nuevamente."); return; } } await signOut(); })(); } }])} saving={busy} />;
 
   if (onboardingStage === "review") return <WorkerProfileReviewScreen fullName={fullName || profile?.full_name || ""} introduction={profileIntroduction} onChangeIntroduction={setProfileIntroduction} onBack={() => setOnboardingStage("interview")} saving={busy} onConfirm={() => {
     if (!userId) return;
