@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { Field, Card, ActionButton, Choice, Empty } from "../../../components/ui/FormPrimitives";
 import { styles } from "../../../app/appStyles";
 import type { Opportunity } from "../../../app/types";
