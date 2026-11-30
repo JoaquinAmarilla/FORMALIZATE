@@ -42,7 +42,6 @@ export function AppRoot() {
   const [opportunityLocation, setOpportunityLocation] = useState("");
   const [opportunitySkills, setOpportunitySkills] = useState("");
   const [peopleNeeded, setPeopleNeeded] = useState("1");
-  const [applyMessage, setApplyMessage] = useState("");
   const [onboardingStage, setOnboardingStage] = useState<"interview" | "review" | null>(null);
   const [interviewAnswers, setInterviewAnswers] = useState<WorkerInterviewAnswers>({});
   const [profileIntroduction, setProfileIntroduction] = useState("");
@@ -144,7 +143,7 @@ export function AppRoot() {
 
   async function publishOpportunity() { if(!userId||!opportunityTitle.trim()||!opportunityDescription.trim()||!opportunityLocation.trim()){Alert.alert("Completá la publicación","Título, descripción y ubicación son obligatorios.");return;} if(!roles.includes("hirer")&&!roles.includes("contractor")){Alert.alert("Activá un rol","Para publicar una oportunidad necesitás activar Contratante o Contratista en Inicio.");return;} setBusy(true); try { const created=await createOpportunity({publisher_id:userId,type:opportunityType,title:opportunityTitle.trim(),description:opportunityDescription.trim(),location:opportunityLocation.trim(),skills:opportunitySkills.split(",").map(x=>x.trim()).filter(Boolean),people_needed:Math.max(1,Number.parseInt(peopleNeeded,10)||1)}); setOpportunities(current=>[created,...current]);setOpportunityTitle("");setOpportunityDescription("");setOpportunityLocation("");setOpportunitySkills("");Alert.alert("Publicación activa","Tu oportunidad ya aparece en el listado."); } catch(error) { Alert.alert("No se pudo publicar",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function applyToOpportunity(opportunityId:string) { if(!userId||applications.includes(opportunityId))return; setBusy(true); try { await createApplication(opportunityId,userId,applyMessage.trim());setApplications(current=>current.includes(opportunityId)?current:[...current,opportunityId]);setApplyMessage("");Alert.alert("Postulación enviada","El responsable de la oportunidad podrá verla."); } catch(error) { Alert.alert("No se pudo postular",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
+  async function applyToOpportunity(opportunityId:string,message:string) { if(!userId||applications.includes(opportunityId))return; setBusy(true); try { await createApplication(opportunityId,userId,message.trim());setApplications(current=>current.includes(opportunityId)?current:[...current,opportunityId]);Alert.alert("Postulación enviada","El responsable de la oportunidad podrá verla."); } catch(error) { Alert.alert("No se pudo postular",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
   async function setReferencePublication(referenceId:string,accepted:boolean) { try { await updateReferencePublication(referenceId,accepted);setReferences(current=>current.map(item=>item.id===referenceId?{...item,public_profile_accepted:accepted,status:accepted?"accepted":"declined"}:item)); } catch(error) { Alert.alert("No se pudo actualizar la referencia",error instanceof Error?error.message:"Intentá nuevamente."); } }
 
@@ -243,8 +242,6 @@ export function AppRoot() {
     setPeopleNeeded,
     publishOpportunity,
     opportunities,
-    applyMessage,
-    setApplyMessage,
     applyToOpportunity,
     references,
     setReferencePublication
