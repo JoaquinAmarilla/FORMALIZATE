@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { parseProfile, parseExperience, parseSkill, parseEducation, parseOpportunity } from "../app/types";
 import type { Role, Profile, Experience, Skill, Opportunity, Education } from "../app/types";
 
 function unwrap<T>(data: T | null, error: { message: string } | null): T {
@@ -24,32 +25,32 @@ export async function setUserRole(userId: string, role: Role, enabled: boolean) 
 
 export async function saveUserProfile(input: { id: string; full_name: string; headline: string; location: string; bio: string; is_public: boolean }): Promise<Profile> {
   const { data, error } = await supabase.from("profiles").upsert(input).select("id,full_name,headline,location,bio,is_public").single();
-  return unwrap(data as Profile | null, error);
+  return parseProfile(unwrap(data as unknown, error)) as Profile;
 }
 
 export async function setUserProfileVisibility(userId: string, isPublic: boolean): Promise<Profile> {
   const { data, error } = await supabase.from("profiles").update({ is_public: isPublic }).eq("id", userId).select("id,full_name,headline,location,bio,is_public").single();
-  return unwrap(data as Profile | null, error);
+  return parseProfile(unwrap(data as unknown, error)) as Profile;
 }
 
 export async function createExperience(input: { profile_id: string; role_title: string; organization_name: string; description: string; period: string }): Promise<Experience> {
   const { data, error } = await supabase.from("experiences").insert(input).select("id,role_title,organization_name,description,period").single();
-  return unwrap(data as Experience | null, error);
+  return parseExperience(unwrap(data as unknown, error));
 }
 
 export async function createSkill(input: { profile_id: string; skill_name: string; level: string }): Promise<Skill> {
   const { data, error } = await supabase.from("profile_skills").insert({ ...input, evidence: "declared" }).select("id,skill_name,level,evidence").single();
-  return unwrap(data as Skill | null, error);
+  return parseSkill(unwrap(data as unknown, error));
 }
 
 export async function createEducation(input: { profile_id: string; program: string; institution: string; period: string; description: string }): Promise<Education> {
   const { data, error } = await supabase.from("profile_education").insert({ ...input, evidence_status: "declared" }).select("id,institution,program,description,period,evidence_status").single();
-  return unwrap(data as Education | null, error);
+  return parseEducation(unwrap(data as unknown, error));
 }
 
 export async function createOpportunity(input: { publisher_id: string; type: "employment" | "service"; title: string; description: string; location: string; skills: string[]; people_needed: number }): Promise<Opportunity> {
   const { data, error } = await supabase.from("opportunities").insert({ ...input, organization_id: null, status: "published" }).select("id,type,title,description,location,skills,people_needed,publisher_id").single();
-  return unwrap(data as Opportunity | null, error);
+  return parseOpportunity(unwrap(data as unknown, error));
 }
 
 export async function createApplication(opportunityId: string, applicantId: string, message: string) {
