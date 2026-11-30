@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as ExpoLinking from "expo-linking";
 import type { ReactNode } from "react";
 import {
   Alert, Linking, Pressable, ScrollView, StatusBar, StyleSheet,
@@ -7,8 +8,11 @@ import {
 import { demoCandidates, demoOpportunities, demoProfile } from "../data/demoData";
 import type { ActivityPost, Opportunity, OpportunityType, ProfessionalProfile, UserRole } from "../domain/types";
 import { colors } from "../theme";
+import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { handleAuthDeepLink } from "../features/auth/authDeepLink";
+import { resendConfirmation, signInWithEmail, signUpWithEmail } from "../features/auth/authService";
 
-type Screen = "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications" | "directory";
+type Screen = "auth" | "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications" | "directory";
 type OpportunityFilter = "all" | "employment" | "service";
 
 const roleLabels: Record<UserRole, string> = {
@@ -18,7 +22,10 @@ const roleLabels: Record<UserRole, string> = {
 };
 
 export function AppRoot() {
-  const [screen, setScreen] = useState<Screen>("welcome");
+  const [screen, setScreen] = useState<Screen>("auth");
+  const [authReady, setAuthReady] = useState(false);
+  const handledAuthUrl = useRef<string | null>(null);
+  const incomingUrl = ExpoLinking.useURL();
   const [profile, setProfile] = useState<ProfessionalProfile>(demoProfile);
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
   const [filter, setFilter] = useState<OpportunityFilter>("all");
@@ -36,6 +43,35 @@ export function AppRoot() {
   const [peopleNeeded, setPeopleNeeded] = useState("1");
   const [priceMode, setPriceMode] = useState<"public" | "quote">("quote");
   const [publicPrice, setPublicPrice] = useState("");
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted && data.session) setScreen("welcome");
+      if (mounted) setAuthReady(true);
+    }).catch(() => { if (mounted) setAuthReady(true); });
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")) setScreen("welcome");
+      if (event === "SIGNED_OUT") setScreen("auth");
+    });
+    return () => { mounted = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!incomingUrl || handledAuthUrl.current === incomingUrl) return;
+    if (!incomingUrl.startsWith("formalizate://auth/callback")) return;
+    handledAuthUrl.current = incomingUrl;
+    handleAuthDeepLink(incomingUrl).then(() => {
+      Alert.alert("Correo verificado", "Tu cuenta quedó confirmada. Sigamos con tu perfil profesional.");
+      setScreen("welcome");
+    }).catch(error => {
+      Alert.alert("No pudimos verificar el correo", error instanceof Error ? error.message : "Solicitá un nuevo enlace de verificación.");
+    });
+  }, [incomingUrl]);
 
   const filteredOpportunities = useMemo(
     () => opportunities.filter(item => filter === "all" || item.type === filter),
@@ -116,7 +152,9 @@ export function AppRoot() {
   return (
     <View style={styles.app}>
       <StatusBar barStyle="dark-content" />
-      {screen === "welcome" ? (
+      {screen === "auth" ? (
+        <AuthScreen configured={isSupabaseConfigured && authReady} onSignUp={signUpWithEmail} onSignIn={signInWithEmail} onResend={resendConfirmation} />
+      ) : screen === "welcome" ? (
         <WelcomeScreen name={name} setName={setName} headline={headline} setHeadline={setHeadline}
           activeRole={activeRole} setActiveRole={setActiveRole} onContinue={finishOnboarding} />
       ) : (
@@ -158,6 +196,81 @@ export function AppRoot() {
   );
 }
 
+function AuthScreen({ configured, onSignUp, onSignIn, onResend }: {
+  configured: boolean;
+  onSignUp: (email: string, password: string, fullName: string) => Promise<unknown>;
+  onSignIn: (email: string, password: string) => Promise<unknown>;
+  onResend: (email: string) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const submit = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert("Faltan datos", "Ingresá tu correo y contraseña para continuar.");
+      return;
+    }
+    if (mode === "signup" && !fullName.trim()) {
+      Alert.alert("¿Cómo te llamás?", "Necesitamos tu nombre para iniciar el perfil.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      if (mode === "signup") {
+        const result = await onSignUp(email, password, fullName);
+        const payload = result as { session?: unknown };
+        if (!payload.session) setNotice("Te enviamos un correo de confirmación. Abrí el enlace desde este teléfono; Formalizate se abrirá automáticamente para terminar la verificación.");
+      } else {
+        await onSignIn(email, password);
+      }
+    } catch (error) {
+      Alert.alert("No pudimos continuar", error instanceof Error ? error.message : "Revisá los datos e intentá nuevamente.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    if (!email.trim()) {
+      Alert.alert("Ingresá tu correo", "Escribí el correo con el que creaste tu cuenta.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await onResend(email);
+      setNotice("Te enviamos otro enlace. Usá el correo más reciente y abrilo desde este teléfono.");
+    } catch (error) {
+      Alert.alert("No pudimos reenviar el correo", error instanceof Error ? error.message : "Intentá nuevamente más tarde.");
+    } finally { setBusy(false); }
+  };
+
+  return <ScrollView contentContainerStyle={styles.welcome} keyboardShouldPersistTaps="handled">
+    <Text style={styles.brandLarge}>formalizate</Text>
+    <Text style={styles.hero}>{mode === "signup" ? "Tu experiencia merece ser reconocida." : "Qué bueno tenerte de vuelta."}</Text>
+    <Text style={styles.body}>Creá tu cuenta para construir un perfil profesional con tu experiencia, habilidades y referencias.</Text>
+    {!configured ? <View style={styles.card}>
+      <Text style={styles.cardTitle}>Falta configurar la conexión</Text>
+      <Text style={styles.body}>La app ya tiene preparado el flujo de autenticación, pero todavía necesita las variables públicas de Supabase en el entorno de Expo. No ingreses tus credenciales hasta completar esa configuración.</Text>
+    </View> : <>
+      {mode === "signup" && <Field label="¿Cómo te llamás?" value={fullName} onChangeText={setFullName} placeholder="Nombre y apellido" />}
+      <Field label="Correo electrónico" value={email} onChangeText={setEmail} placeholder="tu@correo.com" />
+      <View style={styles.field}><Text style={styles.label}>Contraseña</Text><TextInput value={password} onChangeText={setPassword} placeholder="Tu contraseña" placeholderTextColor={colors.mutedText} secureTextEntry autoCapitalize="none" style={styles.input} /></View>
+      <PrimaryButton label={busy ? "Un momento…" : mode === "signup" ? "Crear cuenta" : "Iniciar sesión"} onPress={() => { if (!busy) void submit(); }} />
+      {notice ? <Text style={styles.helper}>{notice}</Text> : null}
+      {mode === "signup" && <SecondaryButton label="Reenviar correo de confirmación" onPress={() => { if (!busy) void resend(); }} />}
+      <Pressable onPress={() => { setMode(mode === "signup" ? "signin" : "signup"); setNotice(""); }} style={{ marginTop: 18, alignItems: "center" }}>
+        <Text style={styles.action}>{mode === "signup" ? "Ya tengo una cuenta · Iniciar sesión" : "Todavía no tengo cuenta · Registrarme"}</Text>
+      </Pressable>
+    </>}
+    <Text style={styles.disclaimer}>La confirmación del correo es necesaria para activar tu cuenta.</Text>
+  </ScrollView>;
+}
+
 function WelcomeScreen(props: { name: string; setName: (value: string) => void; headline: string; setHeadline: (value: string) => void; activeRole: UserRole; setActiveRole: (value: UserRole) => void; onContinue: () => void }) {
   return <ScrollView contentContainerStyle={styles.welcome}>
     <Text style={styles.brandLarge}>formalizate</Text><Text style={styles.hero}>Tu experiencia vale. Tu trabajo también.</Text>
@@ -173,8 +286,8 @@ function WelcomeScreen(props: { name: string; setName: (value: string) => void; 
       </Pressable>)}
     </View>
     <Text style={styles.helper}>Los roles se pueden combinar y cambiar desde la misma cuenta.</Text>
-    <PrimaryButton label="Crear mi perfil de demostración" onPress={props.onContinue} />
-    <Text style={styles.disclaimer}>Prototipo funcional local. El registro real, el inicio de sesión y la sincronización segura requieren conectar el backend.</Text>
+    <PrimaryButton label="Continuar con mi perfil" onPress={props.onContinue} />
+    <Text style={styles.disclaimer}>Tu cuenta ya está autenticada. La sincronización del perfil profesional con la base de datos se incorporará en la siguiente etapa.</Text>
   </ScrollView>;
 }
 
