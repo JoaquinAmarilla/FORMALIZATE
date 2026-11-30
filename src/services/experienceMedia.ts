@@ -96,8 +96,30 @@ export async function uploadExperiencePhoto(
 
   if (!response.ok) throw new Error(await readApiError(response));
 
-  const payload = (await response.json()) as { media: ExperienceMedia };
-  return payload.media;
+  const payload: unknown = await response.json();
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("media" in payload) ||
+    typeof payload.media !== "object" ||
+    payload.media === null
+  ) {
+    throw new Error("El servidor devolvió una respuesta inválida al guardar la foto.");
+  }
+
+  const candidate = payload.media as Record<string, unknown>;
+  if (
+    typeof candidate.id !== "string" ||
+    typeof candidate.experience_id !== "string" ||
+    typeof candidate.storage_path !== "string" ||
+    !(candidate.caption === null || typeof candidate.caption === "string") ||
+    !(candidate.visibility === "public" || candidate.visibility === "private") ||
+    typeof candidate.created_at !== "string"
+  ) {
+    throw new Error("El servidor devolvió datos incompletos para la foto.");
+  }
+
+  return candidate as unknown as ExperienceMedia;
 }
 
 export async function deleteExperiencePhoto(
