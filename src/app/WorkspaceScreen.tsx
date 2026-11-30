@@ -7,6 +7,8 @@ import { styles } from "./appStyles";
 import { ExperiencesSection } from "../features/workspace/components/ExperiencesSection";
 import { SkillsSection } from "../features/workspace/components/SkillsSection";
 import { EducationSection } from "../features/workspace/components/EducationSection";
+import { OpportunitiesSection } from "../features/workspace/components/OpportunitiesSection";
+import { ReferencesSection } from "../features/workspace/components/ReferencesSection";
 
 import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 const roleLabels: Record<Role, string> = { worker: "Trabajador", contractor: "Contratista", hirer: "Contratante" };
@@ -117,26 +119,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         {tab === "Experiencia" && <ExperiencesSection experiences={experiences} experienceTitle={experienceTitle} setExperienceTitle={setExperienceTitle} experienceOrg={experienceOrg} setExperienceOrg={setExperienceOrg} experiencePeriod={experiencePeriod} setExperiencePeriod={setExperiencePeriod} experienceDescription={experienceDescription} setExperienceDescription={setExperienceDescription} addExperience={addExperience} busy={busy} supabaseClient={supabase} />}
         {tab === "Habilidades" && <SkillsSection skills={skills} skillName={skillName} setSkillName={setSkillName} skillLevel={skillLevel} setSkillLevel={setSkillLevel} addSkill={addSkill} busy={busy} />}
         {tab === "Formación" && <EducationSection education={education} educationProgram={educationProgram} setEducationProgram={setEducationProgram} educationInstitution={educationInstitution} setEducationInstitution={setEducationInstitution} educationPeriod={educationPeriod} setEducationPeriod={setEducationPeriod} educationDescription={educationDescription} setEducationDescription={setEducationDescription} addEducation={addEducation} busy={busy} />}
-        {tab === "Oportunidades" && <>
-          <Text style={styles.heading}>Oportunidades</Text><Text style={styles.muted}>Búsquedas de empleo y contrataciones para obras o servicios.</Text>
-          <Card><Text style={styles.cardTitle}>Publicar una oportunidad</Text><View style={styles.choiceRow}><Choice label="Empleo" active={opportunityType==="employment"} onPress={() => setOpportunityType("employment")} /><Choice label="Obra o servicio" active={opportunityType==="service"} onPress={() => setOpportunityType("service")} /></View>
-            <Field label="Título" value={opportunityTitle} onChangeText={setOpportunityTitle} placeholder="Ej. Oficial albañil para obra" />
-            <Field label="Descripción" value={opportunityDescription} onChangeText={setOpportunityDescription} placeholder="Detalle del trabajo y condiciones" multiline />
-            <Field label="Ubicación" value={opportunityLocation} onChangeText={setOpportunityLocation} placeholder="Barrio, ciudad o modalidad remota" />
-            <Field label="Habilidades requeridas (separadas por coma)" value={opportunitySkills} onChangeText={setOpportunitySkills} placeholder="Mampostería, revoque…" />
-            <Field label="Cantidad de personas" value={peopleNeeded} onChangeText={setPeopleNeeded} keyboardType="number-pad" />
-            <ActionButton title="Publicar" onPress={publishOpportunity} loading={busy} /></Card>
-          {opportunities.map((item) => <Card key={item.id}><Text style={styles.pill}>{item.type==="employment" ? "BÚSQUEDA DE EMPLEO" : "OBRA / SERVICIO"}</Text><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.body}>{item.location} · {item.people_needed} persona(s)</Text><Text style={styles.body}>{item.description}</Text>{item.skills?.length>0 && <Text style={styles.muted}>Habilidades: {item.skills.join(", ")}</Text>}
-            {item.publisher_id !== userId && <><Field label="Mensaje para quien publica (opcional)" value={applyMessage} onChangeText={setApplyMessage} placeholder="Presentate brevemente" multiline /><ActionButton title={applications.includes(item.id) ? "Ya te postulaste" : "Postularme"} onPress={() => void applyToOpportunity(item.id)} disabled={applications.includes(item.id) || busy} /></>}
-            {item.publisher_id === userId && <Text style={styles.helper}>Publicada por vos</Text>}
-          </Card>)}
-          {opportunities.length===0 && <Empty text="Todavía no hay oportunidades publicadas. Podés crear la primera." />}
-        </>}
-        {tab === "Referencias" && <>
-          <Text style={styles.heading}>Referencias laborales</Text><Text style={styles.muted}>Las referencias emitidas por otras personas aparecen acá. Solo se publican en tu perfil si aceptás compartirlas.</Text>
-          {references.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.relationship}</Text><Text style={styles.body}>{item.message}</Text><Text style={styles.muted}>Estado: {item.status==="pending" ? "Pendiente de tu decisión" : item.status==="accepted" ? "Aceptada" : "No publicada"}</Text>{item.status==="pending" && <View style={styles.choiceRow}><Choice label="Aceptar publicación" active={false} onPress={() => void setReferencePublication(item.id,true)} /><Choice label="No publicar" active={false} onPress={() => void setReferencePublication(item.id,false)} /></View>}</Card>)}
-          {references.length===0 && <Empty text="Todavía no recibiste referencias." />}
-        </>}
+        {tab === "Oportunidades" && <OpportunitiesSection userId={userId} opportunityType={opportunityType} setOpportunityType={setOpportunityType} opportunityTitle={opportunityTitle} setOpportunityTitle={setOpportunityTitle} opportunityDescription={opportunityDescription} setOpportunityDescription={setOpportunityDescription} opportunityLocation={opportunityLocation} setOpportunityLocation={setOpportunityLocation} opportunitySkills={opportunitySkills} setOpportunitySkills={setOpportunitySkills} peopleNeeded={peopleNeeded} setPeopleNeeded={setPeopleNeeded} publishOpportunity={publishOpportunity} opportunities={opportunities} applyMessage={applyMessage} setApplyMessage={setApplyMessage} applyToOpportunity={applyToOpportunity} applications={applications} busy={busy} />}
+        {tab === "Referencias" && <ReferencesSection references={references} setReferencePublication={setReferencePublication} />}
       </ScrollView>
     </View>
   );
