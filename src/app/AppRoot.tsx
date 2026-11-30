@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StatusBar, Text, View,
 } from "react-native";
-import type { Session } from "@supabase/supabase-js";
+import { useAuthSession } from "../features/auth/hooks/useAuthSession";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
 import { WorkspaceScreen } from "./WorkspaceScreen";
@@ -12,8 +12,6 @@ import { styles } from "./appStyles";
 import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 
 export function AppRoot() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("Inicio");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -52,30 +50,7 @@ export function AppRoot() {
 
   const userId = session?.user.id;
 
-  useEffect(() => {
-    let mounted = true;
-    let authEventVersion = 0;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      authEventVersion += 1;
-      if (mounted) setSession(next);
-    });
-    const versionAtRequest = authEventVersion;
-
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted || authEventVersion !== versionAtRequest) return;
-      if (error) throw error;
-      setSession(data.session);
-    }).catch(() => {
-      if (mounted && authEventVersion === versionAtRequest) setSession(null);
-    }).finally(() => {
-      if (mounted) setBooting(false);
-    });
-
-    return () => {
-      mounted = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
+  const { session, booting } = useAuthSession();
 
   useEffect(() => {
     if (userId) {
