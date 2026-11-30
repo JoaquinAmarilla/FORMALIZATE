@@ -1,14 +1,13 @@
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StatusBar, Text, View,
+  ActivityIndicator, Alert, StatusBar, View,
 } from "react-native";
 import { useAuthSession } from "../features/auth/hooks/useAuthSession";
 import { useWorkspaceData } from "../features/workspace/hooks/useWorkspaceData";
+import { AuthScreen } from "../features/auth/components/AuthScreen";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
 import { WorkspaceScreen } from "./WorkspaceScreen";
-import { Field, ActionButton } from "../components/ui/FormPrimitives";
 import { styles } from "./appStyles";
 import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 
@@ -236,24 +235,7 @@ export function AppRoot() {
 
   if (booting) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
-  if (!session) return (
-    <KeyboardAvoidingView style={styles.authScreen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <StatusBar barStyle="dark-content" />
-      <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.brand}>Formalizate</Text>
-        <Text style={styles.tagline}>Tu trabajo habla por vos.</Text>
-        <Text style={styles.sectionTitle}>{authMode === "signup" ? "Crear cuenta" : "Ingresar"}</Text>
-        {authMode === "signup" && <Field label="Nombre y apellido" value={fullName} onChangeText={setFullName} placeholder="Tu nombre" />}
-        <Field label="Correo electrónico" value={email} onChangeText={setEmail} placeholder="nombre@correo.com" keyboardType="email-address" autoCapitalize="none" />
-        <Field label="Contraseña" value={password} onChangeText={setPassword} placeholder="Mínimo 8 caracteres" secureTextEntry />
-        <ActionButton title={authMode === "signup" ? "Crear mi cuenta" : "Ingresar"} onPress={signInOrUp} loading={busy} />
-        <Pressable onPress={() => setAuthMode(authMode === "signup" ? "login" : "signup")}>
-          <Text style={styles.switchAuth}>{authMode === "signup" ? "Ya tengo una cuenta · Ingresar" : "Todavía no tengo cuenta · Registrarme"}</Text>
-        </Pressable>
-        <Text style={styles.legal}>Al continuar, tus datos se gestionan según las políticas de privacidad de Formalizate.</Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
+  if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
 
   return <WorkspaceScreen {...{
     session,
