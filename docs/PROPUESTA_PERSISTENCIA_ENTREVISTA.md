@@ -181,3 +181,15 @@ El SQL se ejecutó únicamente dentro de una transacción de prueba que terminó
 - Se ejecutó el DDL propuesto en una transacción con `ROLLBACK` para comprobar sintaxis y compatibilidad de constraints/policies.
 - No se hizo `COMMIT`, no se aplicó migración y no se alteró el esquema persistente.
 - Antes de implementar se debe volver a validar la versión de CLI y generar el archivo de migración mediante `supabase migration new`, según las instrucciones de Supabase.
+
+
+## 10. Hallazgo pendiente: historial de migraciones
+
+La lectura del historial remoto de Supabase devolvió estas versiones aplicadas:
+
+- `20261129165710` — `tighten_function_permissions_and_search_path`
+- `20261129165730` — `index_uncovered_foreign_keys`
+- `20261130011534` — `add_profile_education`
+- `20261130021102` — `limit_experience_media_to_ten`
+
+En el repositorio, los archivos correspondientes visibles tienen prefijos `20261130010000` y `20261130021500`, que no coinciden con las versiones remotas. Esto indica una posible divergencia entre los nombres locales y el historial aplicado. No conviene crear ni aplicar otra migración hasta reconciliar ese historial con Supabase CLI; de lo contrario se corre el riesgo de duplicar o desordenar cambios. Esta reconciliación debe hacerse sin crear una rama de base de datos ni incurrir en cargos.
