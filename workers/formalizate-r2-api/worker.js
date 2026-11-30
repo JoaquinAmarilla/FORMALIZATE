@@ -138,7 +138,7 @@ export default {
           { headers: headers() },
         );
         if (!metadataResponse.ok) return json({ error: "Could not retrieve media metadata" }, 502);
-        const rows: unknown = await metadataResponse.json();
+        const rows = await metadataResponse.json();
         if (!Array.isArray(rows) || rows.length === 0) {
           return json({ error: "Media not found or access denied" }, 404);
         }
@@ -161,7 +161,7 @@ export default {
           { headers: headers() },
         );
         if (!metadataResponse.ok) return json({ error: "Could not retrieve media metadata" }, 502);
-        const rows: unknown = await metadataResponse.json();
+        const rows = await metadataResponse.json();
         if (!Array.isArray(rows) || rows.length === 0) {
           return json({ error: "Media not found or access denied" }, 404);
         }
