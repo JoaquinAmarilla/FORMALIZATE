@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
-  ActivityIndicator, Alert, StatusBar, View,
+  ActivityIndicator, Alert, View,
 } from "react-native";
 import { useAuthSession } from "../features/auth/hooks/useAuthSession";
 import { useWorkspaceData } from "../features/workspace/hooks/useWorkspaceData";
@@ -11,7 +11,7 @@ import { ensureUserProfile, setUserRole, saveUserProfile, setUserProfileVisibili
 import { colors } from "../theme";
 import { WorkspaceScreen } from "./WorkspaceScreen";
 import { styles } from "./appStyles";
-import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
+import type { Role, Tab, Profile } from "./types";
 
 export function AppRoot() {
   const [busy, setBusy] = useState(false);
