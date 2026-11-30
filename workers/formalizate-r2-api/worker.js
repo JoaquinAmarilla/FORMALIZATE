@@ -70,7 +70,7 @@ export default {
         if (!/^[0-9a-fA-F-]{36}$/.test(experienceId)) {
           return json({ error: "Invalid experience_id" }, 400);
         }
-        const allowedTypes: Record<string, string> = {
+        const allowedTypes = {
           "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
         };
         const extension = allowedTypes[file.type];
