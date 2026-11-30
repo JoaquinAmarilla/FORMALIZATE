@@ -102,7 +102,7 @@ export function AppRoot() {
     const requestId = ++loadRequestId.current;
     setBusy(true);
     try {
-      const [p, r, e, s, o, refs, apps] = await Promise.all([
+      const [p, r, e, s, o, refs, apps, edu] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
         supabase.from("profile_roles").select("role").eq("profile_id", id),
         supabase.from("experiences").select("id,role_title,organization_name,description,period").eq("profile_id", id).order("created_at", { ascending: false }),
@@ -110,8 +110,9 @@ export function AppRoot() {
         supabase.from("opportunities").select("id,type,title,description,location,skills,people_needed,publisher_id").eq("status", "published").order("created_at", { ascending: false }).limit(40),
         supabase.from("work_references").select("id,relationship,message,status,public_profile_accepted").eq("worker_id", id).order("created_at", { ascending: false }),
         supabase.from("applications").select("opportunity_id").eq("applicant_id", id),
+        supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false }),
       ]);
-      const error = [p.error,r.error,e.error,s.error,o.error,refs.error,apps.error].find(Boolean);
+      const error = [p.error,r.error,e.error,s.error,o.error,refs.error,apps.error,edu.error].find(Boolean);
       if (error) throw error;
       if (requestId !== loadRequestId.current) return;
       setProfile(p.data as Profile | null);
@@ -125,10 +126,7 @@ export function AppRoot() {
       setOpportunities((o.data ?? []) as Opportunity[]);
       setReferences((refs.data ?? []) as Reference[]);
       setApplications((apps.data ?? []).map((x: any) => x.opportunity_id));
-      const educationResult = await supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false });
-      if (educationResult.error) throw educationResult.error;
-      if (requestId !== loadRequestId.current) return;
-      setEducation((educationResult.data ?? []) as Education[]);
+      setEducation((edu.data ?? []) as Education[]);
     } catch (error) {
       if (requestId === loadRequestId.current) {
         Alert.alert("No se pudieron cargar los datos", error instanceof Error ? error.message : "Intentá nuevamente.");
