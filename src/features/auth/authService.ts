@@ -1,9 +1,6 @@
-import * as Linking from "expo-linking";
 import { requireSupabase } from "../../lib/supabase";
 
-export const AUTH_REDIRECT_URL = Linking.createURL("auth/callback", {
-  scheme: "formalizate",
-});
+export const AUTH_REDIRECT_URL = "formalizate://auth/callback";
 
 export async function signUpWithEmail(email: string, password: string, fullName: string) {
   const { data, error } = await requireSupabase().auth.signUp({
