@@ -4,4 +4,7 @@ export const colors = {
   primary: "#2457A6",
   text: "#172033",
   mutedText: "#687386",
+  placeholder: "#8792A2",
+  border: "#D8DEE8",
+  borderMuted: "#E6EAF0",
 } as const;
