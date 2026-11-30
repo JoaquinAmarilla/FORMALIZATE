@@ -351,6 +351,7 @@ export function AppRoot() {
     togglePublic,
     experiences,
     skills,
+    education,
     applications,
     experienceTitle,
     setExperienceTitle,
