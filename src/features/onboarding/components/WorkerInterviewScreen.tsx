@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -20,7 +20,7 @@ type Question = {
   placeholder: string;
 };
 
-const questions: Question[] = [
+const questions = [
   {
     id: "intro",
     prompt: "Contame un poco sobre vos y los trabajos que sabés hacer.",
@@ -51,13 +51,13 @@ const questions: Question[] = [
     helper: "Esto nos ayuda a mostrar oportunidades que tengan sentido para vos.",
     placeholder: "Me gustaría trabajar en…",
   },
-];
+] as const satisfies readonly Question[];
 
 type Props = {
   answers: WorkerInterviewAnswers;
   onChangeAnswer: (questionId: string, value: string) => void;
   onFinish: (answers: WorkerInterviewAnswers) => void;
-  onExit?: () => void;
+  onExit: () => void;
   saving?: boolean;
 };
 
@@ -71,10 +71,7 @@ export function WorkerInterviewScreen({
   const [currentIndex, setCurrentIndex] = useState(0);
   const question = questions[currentIndex];
   const isLast = currentIndex === questions.length - 1;
-  const progress = useMemo(
-    () => Math.round(((currentIndex + 1) / questions.length) * 100),
-    [currentIndex],
-  );
+  const progress = Math.round(((currentIndex + 1) / questions.length) * 100);
 
   function continueInterview() {
     if (isLast) {
@@ -127,7 +124,7 @@ export function WorkerInterviewScreen({
           value={answers[question.id] ?? ""}
           onChangeText={(value) => onChangeAnswer(question.id, value)}
           placeholder={question.placeholder}
-          placeholderTextColor="#8792A2"
+          placeholderTextColor={colors.placeholder}
           style={styles.answerInput}
           maxLength={2000}
           editable={!saving}
@@ -181,7 +178,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
     borderWidth: 1,
-    borderColor: "#D8DEE8",
+    borderColor: colors.border,
     borderRadius: 16,
     backgroundColor: colors.surface,
     color: colors.text,
@@ -197,7 +194,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: Platform.OS === "ios" ? 28 : 18,
     borderTopWidth: 1,
-    borderTopColor: "#E6EAF0",
+    borderTopColor: colors.borderMuted,
     backgroundColor: colors.surface,
   },
   backButton: {
@@ -207,7 +204,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#D8DEE8",
+    borderColor: colors.border,
     paddingHorizontal: 14,
   },
   backText: { color: colors.text, fontSize: 15, fontWeight: "600" },
