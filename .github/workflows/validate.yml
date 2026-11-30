@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - chore/mobile-app-foundation
+      - feat/worker-onboarding-ux
   push:
     branches:
       - main
