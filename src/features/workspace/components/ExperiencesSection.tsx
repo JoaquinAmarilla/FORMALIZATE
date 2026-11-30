@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { ExperiencePhotosField } from "./ExperiencePhotosField";
+import { ExperiencePhotosField } from "../../experiences/components/ExperiencePhotosField";
 import { Field, Card, ActionButton, Empty } from "../../../components/ui/FormPrimitives";
 import { styles } from "../../../app/appStyles";
 import type { Experience } from "../../../app/types";
