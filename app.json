@@ -20,6 +20,9 @@
       "eas": {
         "projectId": "31c61636-ba4e-450d-b54f-ba9ac471e09b"
       }
+    },
+    "android": {
+      "package": "com.formalizar.formalizate"
     }
   }
 }
