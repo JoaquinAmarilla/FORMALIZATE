@@ -7,6 +7,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
 import { WorkspaceScreen } from "./WorkspaceScreen";
+import { Field, ActionButton } from "../components/ui/FormPrimitives";
 import { styles } from "./appStyles";
 import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 
