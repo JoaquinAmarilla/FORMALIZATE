@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import {
   ActivityIndicator, Alert, StatusBar, View,
 } from "react-native";
