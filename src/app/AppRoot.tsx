@@ -239,7 +239,6 @@ export function AppRoot() {
   if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
 
   return <WorkspaceScreen {...{
-    session,
     userId,
     signOut,
     tab,
