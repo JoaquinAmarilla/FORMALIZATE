@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, Text } from "react-native";
 import { Field, ActionButton } from "../../../components/ui/FormPrimitives";
 import { styles } from "../../../app/appStyles";
 
@@ -28,7 +28,7 @@ export function AuthScreen({ busy, authMode, setAuthMode, fullName, setFullName,
         {authMode === "signup" && <Field label="Nombre y apellido" value={fullName} onChangeText={setFullName} placeholder="Tu nombre" />}
         <Field label="Correo electrónico" value={email} onChangeText={setEmail} placeholder="nombre@correo.com" keyboardType="email-address" autoCapitalize="none" />
         <Field label="Contraseña" value={password} onChangeText={setPassword} placeholder="Mínimo 8 caracteres" secureTextEntry />
-        <ActionButton title={authMode === "signup" ? "Crear mi cuenta" : "Ingresar"} onPress={signInOrUp} loading={busy} />
+        <ActionButton title={authMode === "signup" ? "Crear mi cuenta" : "Ingresar"} onPress={onSubmit} loading={busy} />
         <Pressable onPress={() => setAuthMode(authMode === "signup" ? "login" : "signup")}>
           <Text style={styles.switchAuth}>{authMode === "signup" ? "Ya tengo una cuenta · Ingresar" : "Todavía no tengo cuenta · Registrarme"}</Text>
         </Pressable>
