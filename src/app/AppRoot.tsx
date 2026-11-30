@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View,
@@ -14,9 +15,10 @@ type Experience = { id: string; role_title: string; organization_name: string; d
 type Skill = { id: string; skill_name: string; level: string; evidence: string };
 type Opportunity = { id: string; type: "employment" | "service"; title: string; description: string; location: string; skills: string[]; people_needed: number; publisher_id: string };
 type Reference = { id: string; relationship: string; message: string; status: string; public_profile_accepted: boolean };
+type Education = { id: string; institution: string; program: string; description: string; period: string; evidence_status: string };
 
 const roleLabels: Record<Role, string> = { worker: "Trabajador", contractor: "Contratista", hirer: "Contratante" };
-const tabs = ["Inicio", "Experiencia", "Habilidades", "Oportunidades", "Referencias"] as const;
+const tabs = ["Inicio", "Experiencia", "Habilidades", "Formación", "Oportunidades", "Referencias"] as const;
 type Tab = typeof tabs[number];
 
 export function AppRoot() {
@@ -30,6 +32,7 @@ export function AppRoot() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [references, setReferences] = useState<Reference[]>([]);
+  const [education, setEducation] = useState<Education[]>([]);
   const [applications, setApplications] = useState<string[]>([]);
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState("");
@@ -44,6 +47,10 @@ export function AppRoot() {
   const [experiencePeriod, setExperiencePeriod] = useState("");
   const [skillName, setSkillName] = useState("");
   const [skillLevel, setSkillLevel] = useState("Intermedio");
+  const [educationProgram, setEducationProgram] = useState("");
+  const [educationInstitution, setEducationInstitution] = useState("");
+  const [educationPeriod, setEducationPeriod] = useState("");
+  const [educationDescription, setEducationDescription] = useState("");
   const [opportunityType, setOpportunityType] = useState<"employment" | "service">("employment");
   const [opportunityTitle, setOpportunityTitle] = useState("");
   const [opportunityDescription, setOpportunityDescription] = useState("");
@@ -69,7 +76,7 @@ export function AppRoot() {
     if (userId) void loadData(userId);
     else {
       setProfile(null); setRoles([]); setExperiences([]); setSkills([]);
-      setOpportunities([]); setReferences([]); setApplications([]);
+      setOpportunities([]); setReferences([]); setApplications([]); setEducation([]);
     }
   }, [userId]);
 
@@ -84,16 +91,24 @@ export function AppRoot() {
         supabase.from("opportunities").select("id,type,title,description,location,skills,people_needed,publisher_id").eq("status", "published").order("created_at", { ascending: false }).limit(40),
         supabase.from("work_references").select("id,relationship,message,status,public_profile_accepted").eq("worker_id", id).order("created_at", { ascending: false }),
         supabase.from("applications").select("opportunity_id").eq("applicant_id", id),
+        supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false }),
       ]);
       const error = [p.error,r.error,e.error,s.error,o.error,refs.error,apps.error].find(Boolean);
       if (error) throw error;
       setProfile(p.data as Profile | null);
+      setFullName((p.data as Profile | null)?.full_name ?? "");
+      setHeadline((p.data as Profile | null)?.headline ?? "");
+      setLocation((p.data as Profile | null)?.location ?? "");
+      setBio((p.data as Profile | null)?.bio ?? "");
       setRoles((r.data ?? []).map((x: any) => x.role));
       setExperiences((e.data ?? []) as Experience[]);
       setSkills((s.data ?? []) as Skill[]);
       setOpportunities((o.data ?? []) as Opportunity[]);
       setReferences((refs.data ?? []) as Reference[]);
       setApplications((apps.data ?? []).map((x: any) => x.opportunity_id));
+      const educationResult = await supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false });
+      if (educationResult.error) throw educationResult.error;
+      setEducation((educationResult.data ?? []) as Education[]);
     } catch (error) {
       Alert.alert("No se pudieron cargar los datos", error instanceof Error ? error.message : "Intentá nuevamente.");
     } finally { setBusy(false); }
@@ -127,7 +142,7 @@ export function AppRoot() {
   async function ensureProfile(current: Session, name: string) {
     const { error } = await supabase.from("profiles").upsert({
       id: current.user.id, full_name: name || current.user.email?.split("@")[0] || "",
-    }, { onConflict: "id", ignoreDuplicates: true });
+    }, { onConflict: "id" });
     if (error) throw error;
     await loadData(current.user.id);
   }
@@ -201,6 +216,27 @@ export function AppRoot() {
       setSkills([data as Skill, ...skills]); setSkillName("");
     } catch (error) { Alert.alert("No se pudo guardar la habilidad", error instanceof Error ? error.message : "Intentá nuevamente."); }
     finally { setBusy(false); }
+  }
+
+
+  async function addEducation() {
+    if (!userId || !educationProgram.trim()) {
+      Alert.alert("Falta el estudio o curso", "Completá el nombre de la formación.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.from("profile_education").insert({
+        profile_id: userId, program: educationProgram.trim(),
+        institution: educationInstitution.trim(), period: educationPeriod.trim(),
+        description: educationDescription.trim(), evidence_status: "declared",
+      }).select("id,institution,program,description,period,evidence_status").single();
+      if (error) throw error;
+      setEducation([data as Education, ...education]);
+      setEducationProgram(""); setEducationInstitution(""); setEducationPeriod(""); setEducationDescription("");
+    } catch (error) {
+      Alert.alert("No se pudo guardar la formación", error instanceof Error ? error.message : "Intentá nuevamente.");
+    } finally { setBusy(false); }
   }
 
   async function publishOpportunity() {
@@ -325,6 +361,21 @@ export function AppRoot() {
           {skills.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.skill_name}</Text><Text style={styles.body}>{item.level} · {item.evidence === "declared" ? "Declarada por vos" : item.evidence}</Text></Card>)}
           {skills.length===0 && <Empty text="Todavía no agregaste habilidades." />}
         </>}
+
+        {tab === "Formación" && <>
+          <Text style={styles.heading}>Formación</Text>
+          <Text style={styles.muted}>Registrá estudios, cursos y capacitaciones. Podés declararlos aunque todavía no tengas un certificado para adjuntar.</Text>
+          <Card>
+            <Text style={styles.cardTitle}>Agregar formación</Text>
+            <Field label="Estudio o curso *" value={educationProgram} onChangeText={setEducationProgram} placeholder="Ej. Curso de instalaciones eléctricas" />
+            <Field label="Institución" value={educationInstitution} onChangeText={setEducationInstitution} placeholder="Nombre de la institución" />
+            <Field label="Período" value={educationPeriod} onChangeText={setEducationPeriod} placeholder="Ej. 2024 – 2025" />
+            <Field label="Descripción" value={educationDescription} onChangeText={setEducationDescription} placeholder="Temas, especialidad o conocimientos adquiridos" multiline />
+            <ActionButton title="Guardar formación" onPress={addEducation} loading={busy} />
+          </Card>
+          {education.map((item) => <Card key={item.id}><Text style={styles.cardTitle}>{item.program}</Text><Text style={styles.body}>{item.institution || "Institución no indicada"} · {item.period || "Período no indicado"}</Text><Text style={styles.body}>{item.description}</Text><Text style={styles.helper}>Declarada por vos</Text></Card>)}
+          {education.length===0 && <Empty text="Todavía no agregaste estudios o cursos." />}
+        </>}
         {tab === "Oportunidades" && <>
           <Text style={styles.heading}>Oportunidades</Text><Text style={styles.muted}>Búsquedas de empleo y contrataciones para obras o servicios.</Text>
           <Card><Text style={styles.cardTitle}>Publicar una oportunidad</Text><View style={styles.choiceRow}><Choice label="Empleo" active={opportunityType==="employment"} onPress={() => setOpportunityType("employment")} /><Choice label="Obra o servicio" active={opportunityType==="service"} onPress={() => setOpportunityType("service")} /></View>
@@ -351,9 +402,10 @@ export function AppRoot() {
 }
 
 function Field(props: {label:string;value:string;onChangeText:(v:string)=>void;placeholder?:string;multiline?:boolean;secureTextEntry?:boolean;keyboardType?: "default"|"email-address"|"number-pad";autoCapitalize?: "none"|"sentences"|"words"|"characters"}) {
-  return <View style={styles.field}><Text style={styles.label}>{props.label}</Text><TextInput {...props} placeholderTextColor="#929BAD" style={[styles.input,props.multiline&&styles.multiline]} /></View>;
+  const { label, ...inputProps } = props;
+  return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...inputProps} placeholderTextColor="#929BAD" style={[styles.input,props.multiline&&styles.multiline]} /></View>;
 }
-function Card({children}:{children:React.ReactNode}) { return <View style={styles.card}>{children}</View>; }
+function Card({children}:{children:ReactNode}) { return <View style={styles.card}>{children}</View>; }
 function ActionButton({title,onPress,loading,disabled}:{title:string;onPress:()=>void;loading?:boolean;disabled?:boolean}) {
   return <Pressable disabled={disabled||loading} onPress={onPress} style={[styles.button,(disabled||loading)&&styles.disabled]}><Text style={styles.buttonText}>{loading?"Procesando…":title}</Text></Pressable>;
 }
