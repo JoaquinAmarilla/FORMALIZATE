@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StatusBar, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StatusBar, Switch, Text, View } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../services/supabase";
 import { colors } from "../theme";
@@ -6,7 +6,7 @@ import { ExperiencePhotosField } from "../features/experiences/components/Experi
 import { Field, Card, ActionButton, Choice, Empty } from "../components/ui/FormPrimitives";
 import { styles } from "./appStyles";
 
-import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference } from "./types";
+import type { Role, Tab, Profile, Experience, Skill, Opportunity, Reference, Education } from "./types";
 const roleLabels: Record<Role, string> = { worker: "Trabajador", contractor: "Contratista", hirer: "Contratante" };
 const tabs: Tab[] = ["Inicio", "Experiencia", "Habilidades", "Formación", "Oportunidades", "Referencias"];
 
@@ -32,6 +32,7 @@ interface WorkspaceScreenProps {
   togglePublic: (value: boolean) => Promise<void>;
   experiences: Experience[];
   skills: Skill[];
+  education: Education[];
   applications: string[];
   experienceTitle: string;
   setExperienceTitle: (value: string) => void;
@@ -79,7 +80,7 @@ interface WorkspaceScreenProps {
 }
 
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
-  const { session, userId, signOut, tab, setTab, busy, roles, toggleRole, fullName, setFullName, profile, headline, setHeadline, location, setLocation, bio, setBio, saveProfile, togglePublic, experiences, skills, applications, experienceTitle, setExperienceTitle, experienceOrg, setExperienceOrg, experiencePeriod, setExperiencePeriod, experienceDescription, setExperienceDescription, addExperience, supabase, skillName, setSkillName, skillLevel, setSkillLevel, addSkill, educationProgram, setEducationProgram, educationInstitution, setEducationInstitution, educationPeriod, setEducationPeriod, educationDescription, setEducationDescription, addEducation, opportunityType, setOpportunityType, opportunityTitle, setOpportunityTitle, opportunityDescription, setOpportunityDescription, opportunityLocation, setOpportunityLocation, opportunitySkills, setOpportunitySkills, peopleNeeded, setPeopleNeeded, publishOpportunity, opportunities, applyMessage, setApplyMessage, applyToOpportunity, references, setReferencePublication } = props;
+  const { session, userId, signOut, tab, setTab, busy, roles, toggleRole, fullName, setFullName, profile, headline, setHeadline, location, setLocation, bio, setBio, saveProfile, togglePublic, experiences, skills, education, applications, setExperienceTitle, experienceOrg, setExperienceOrg, experiencePeriod, setExperiencePeriod, experienceDescription, setExperienceDescription, addExperience, supabase, skillName, setSkillName, skillLevel, setSkillLevel, addSkill, educationProgram, setEducationProgram, educationInstitution, setEducationInstitution, educationPeriod, setEducationPeriod, educationDescription, setEducationDescription, addEducation, opportunityType, setOpportunityType, opportunityTitle, setOpportunityTitle, opportunityDescription, setOpportunityDescription, opportunityLocation, setOpportunityLocation, opportunitySkills, setOpportunitySkills, peopleNeeded, setPeopleNeeded, publishOpportunity, opportunities, applyMessage, setApplyMessage, applyToOpportunity, references, setReferencePublication } = props;
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
