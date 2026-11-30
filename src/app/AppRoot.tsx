@@ -91,7 +91,6 @@ export function AppRoot() {
         supabase.from("opportunities").select("id,type,title,description,location,skills,people_needed,publisher_id").eq("status", "published").order("created_at", { ascending: false }).limit(40),
         supabase.from("work_references").select("id,relationship,message,status,public_profile_accepted").eq("worker_id", id).order("created_at", { ascending: false }),
         supabase.from("applications").select("opportunity_id").eq("applicant_id", id),
-        supabase.from("profile_education").select("id,institution,program,description,period,evidence_status").eq("profile_id", id).order("created_at", { ascending: false }),
       ]);
       const error = [p.error,r.error,e.error,s.error,o.error,refs.error,apps.error].find(Boolean);
       if (error) throw error;
