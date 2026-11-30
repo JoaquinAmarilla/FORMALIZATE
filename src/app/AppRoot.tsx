@@ -7,6 +7,7 @@ import { useAuthSession } from "../features/auth/hooks/useAuthSession";
 import { useWorkspaceData } from "../features/workspace/hooks/useWorkspaceData";
 import { AuthScreen } from "../features/auth/components/AuthScreen";
 import { supabase } from "../services/supabase";
+import { ensureUserProfile, setUserRole, saveUserProfile, setUserProfileVisibility, createExperience, createSkill, createEducation, createOpportunity, createApplication, updateReferencePublication } from "../services/workspaceMutations";
 import { colors } from "../theme";
 import { WorkspaceScreen } from "./WorkspaceScreen";
 import { styles } from "./appStyles";
@@ -86,153 +87,25 @@ export function AppRoot() {
     } finally { setBusy(false); }
   }
 
-  async function ensureProfile(current: Session, name: string) {
-    const { error } = await supabase.from("profiles").upsert({
-      id: current.user.id, full_name: name || current.user.email?.split("@")[0] || "",
-    }, { onConflict: "id" });
-    if (error) throw error;
-    await loadData(current.user.id);
-  }
+  async function ensureProfile(current: Session, name: string) { await ensureUserProfile(current.user.id, name || current.user.email?.split("@")[0] || ""); await loadData(current.user.id); }
 
-  async function toggleRole(role: Role) {
-    if (!userId) return;
-    setBusy(true);
-    try {
-      if (roles.includes(role)) {
-        const { error } = await supabase.from("profile_roles").delete().eq("profile_id", userId).eq("role", role);
-        if (error) throw error;
-        setRoles((current) => current.filter((item) => item !== role));
-      } else {
-        const { error } = await supabase.from("profile_roles").insert({ profile_id: userId, role });
-        if (error) throw error;
-        setRoles((current) => current.includes(role) ? current : [...current, role]);
-      }
-    } catch (error) { Alert.alert("No se pudo actualizar el rol", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
+  async function toggleRole(role: Role) { if (!userId) return; setBusy(true); try { const enabled=!roles.includes(role); await setUserRole(userId,role,enabled); setRoles(current=>enabled?(current.includes(role)?current:[...current,role]):current.filter(item=>item!==role)); } catch(error) { Alert.alert("No se pudo actualizar el rol",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function saveProfile() {
-    if (!userId) return;
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.from("profiles").upsert({
-        id: userId, full_name: fullName.trim(), headline: headline.trim(),
-        location: location.trim(), bio: bio.trim(), is_public: profile?.is_public ?? false,
-      }).select().single();
-      if (error) throw error;
-      setProfile(data as Profile);
-      Alert.alert("Perfil guardado", "Tus datos se actualizaron correctamente.");
-    } catch (error) { Alert.alert("No se pudo guardar el perfil", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
+  async function saveProfile() { if(!userId)return; setBusy(true); try { const updated=await saveUserProfile({id:userId,full_name:fullName.trim(),headline:headline.trim(),location:location.trim(),bio:bio.trim(),is_public:profile?.is_public??false}); setProfile(updated); Alert.alert("Perfil guardado","Tus datos se actualizaron correctamente."); } catch(error) { Alert.alert("No se pudo guardar el perfil",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function togglePublic(value: boolean) {
-    if (!userId) return;
-    try {
-      const { data, error } = await supabase.from("profiles").update({ is_public: value }).eq("id", userId).select().single();
-      if (error) throw error;
-      setProfile(data as Profile);
-    } catch (error) { Alert.alert("No se pudo cambiar la visibilidad", error instanceof Error ? error.message : "Intentá nuevamente."); }
-  }
+  async function togglePublic(value:boolean) { if(!userId)return; try { setProfile(await setUserProfileVisibility(userId,value)); } catch(error) { Alert.alert("No se pudo cambiar la visibilidad",error instanceof Error?error.message:"Intentá nuevamente."); } }
 
-  async function addExperience() {
-    if (!userId || !experienceTitle.trim()) { Alert.alert("Falta el puesto o actividad", "Completá el título de la experiencia."); return; }
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.from("experiences").insert({
-        profile_id: userId, role_title: experienceTitle.trim(),
-        organization_name: experienceOrg.trim(), description: experienceDescription.trim(),
-        period: experiencePeriod.trim(),
-      }).select("id,role_title,organization_name,description,period").single();
-      if (error) throw error;
-      setExperiences((current) => [data as Experience, ...current]);
-      setExperienceTitle(""); setExperienceOrg(""); setExperienceDescription(""); setExperiencePeriod("");
-      Alert.alert("Experiencia guardada", "Ahora podés adjuntar fotos como evidencia.");
-    } catch (error) { Alert.alert("No se pudo guardar la experiencia", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
+  async function addExperience() { if(!userId||!experienceTitle.trim()){Alert.alert("Falta el puesto o actividad","Completá el título de la experiencia.");return;} setBusy(true); try { const created=await createExperience({profile_id:userId,role_title:experienceTitle.trim(),organization_name:experienceOrg.trim(),description:experienceDescription.trim(),period:experiencePeriod.trim()}); setExperiences(current=>[created,...current]); setExperienceTitle("");setExperienceOrg("");setExperienceDescription("");setExperiencePeriod(""); Alert.alert("Experiencia guardada","Ahora podés adjuntar fotos como evidencia."); } catch(error) { Alert.alert("No se pudo guardar la experiencia",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function addSkill() {
-    if (!userId || !skillName.trim()) return;
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.from("profile_skills").insert({
-        profile_id: userId, skill_name: skillName.trim(), level: skillLevel, evidence: "declared",
-      }).select("id,skill_name,level,evidence").single();
-      if (error) throw error;
-      setSkills((current) => [data as Skill, ...current]); setSkillName("");
-    } catch (error) { Alert.alert("No se pudo guardar la habilidad", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
+  async function addSkill() { if(!userId||!skillName.trim())return; setBusy(true); try { const created=await createSkill({profile_id:userId,skill_name:skillName.trim(),level:skillLevel}); setSkills(current=>[created,...current]);setSkillName(""); } catch(error) { Alert.alert("No se pudo guardar la habilidad",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
+  async function addEducation() { if(!userId||!educationProgram.trim()){Alert.alert("Falta el estudio o curso","Completá el nombre de la formación.");return;} setBusy(true); try { const created=await createEducation({profile_id:userId,program:educationProgram.trim(),institution:educationInstitution.trim(),period:educationPeriod.trim(),description:educationDescription.trim()}); setEducation(current=>[created,...current]);setEducationProgram("");setEducationInstitution("");setEducationPeriod("");setEducationDescription(""); } catch(error) { Alert.alert("No se pudo guardar la formación",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function addEducation() {
-    if (!userId || !educationProgram.trim()) {
-      Alert.alert("Falta el estudio o curso", "Completá el nombre de la formación.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.from("profile_education").insert({
-        profile_id: userId, program: educationProgram.trim(),
-        institution: educationInstitution.trim(), period: educationPeriod.trim(),
-        description: educationDescription.trim(), evidence_status: "declared",
-      }).select("id,institution,program,description,period,evidence_status").single();
-      if (error) throw error;
-      setEducation((current) => [data as Education, ...current]);
-      setEducationProgram(""); setEducationInstitution(""); setEducationPeriod(""); setEducationDescription("");
-    } catch (error) {
-      Alert.alert("No se pudo guardar la formación", error instanceof Error ? error.message : "Intentá nuevamente.");
-    } finally { setBusy(false); }
-  }
+  async function publishOpportunity() { if(!userId||!opportunityTitle.trim()||!opportunityDescription.trim()||!opportunityLocation.trim()){Alert.alert("Completá la publicación","Título, descripción y ubicación son obligatorios.");return;} if(!roles.includes("hirer")&&!roles.includes("contractor")){Alert.alert("Activá un rol","Para publicar una oportunidad necesitás activar Contratante o Contratista en Inicio.");return;} setBusy(true); try { const created=await createOpportunity({publisher_id:userId,type:opportunityType,title:opportunityTitle.trim(),description:opportunityDescription.trim(),location:opportunityLocation.trim(),skills:opportunitySkills.split(",").map(x=>x.trim()).filter(Boolean),people_needed:Math.max(1,Number.parseInt(peopleNeeded,10)||1)}); setOpportunities(current=>[created,...current]);setOpportunityTitle("");setOpportunityDescription("");setOpportunityLocation("");setOpportunitySkills("");Alert.alert("Publicación activa","Tu oportunidad ya aparece en el listado."); } catch(error) { Alert.alert("No se pudo publicar",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function publishOpportunity() {
-    if (!userId || !opportunityTitle.trim() || !opportunityDescription.trim() || !opportunityLocation.trim()) {
-      Alert.alert("Completá la publicación", "Título, descripción y ubicación son obligatorios."); return;
-    }
-    if (!roles.includes("hirer") && !roles.includes("contractor")) {
-      Alert.alert("Activá un rol", "Para publicar una oportunidad necesitás activar Contratante o Contratista en Inicio."); return;
-    }
-    setBusy(true);
-    try {
-      const { data, error } = await supabase.from("opportunities").insert({
-        publisher_id: userId, organization_id: null, type: opportunityType, status: "published",
-        title: opportunityTitle.trim(), description: opportunityDescription.trim(),
-        location: opportunityLocation.trim(),
-        skills: opportunitySkills.split(",").map((x) => x.trim()).filter(Boolean),
-        people_needed: Math.max(1, Number.parseInt(peopleNeeded, 10) || 1),
-      }).select("id,type,title,description,location,skills,people_needed,publisher_id").single();
-      if (error) throw error;
-      setOpportunities((current) => [data as Opportunity, ...current]);
-      setOpportunityTitle(""); setOpportunityDescription(""); setOpportunityLocation(""); setOpportunitySkills("");
-      Alert.alert("Publicación activa", "Tu oportunidad ya aparece en el listado.");
-    } catch (error) { Alert.alert("No se pudo publicar", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
+  async function applyToOpportunity(opportunityId:string) { if(!userId||applications.includes(opportunityId))return; setBusy(true); try { await createApplication(opportunityId,userId,applyMessage.trim());setApplications(current=>current.includes(opportunityId)?current:[...current,opportunityId]);setApplyMessage("");Alert.alert("Postulación enviada","El responsable de la oportunidad podrá verla."); } catch(error) { Alert.alert("No se pudo postular",error instanceof Error?error.message:"Intentá nuevamente."); } finally { setBusy(false); } }
 
-  async function applyToOpportunity(opportunityId: string) {
-    if (!userId || applications.includes(opportunityId)) return;
-    setBusy(true);
-    try {
-      const { error } = await supabase.from("applications").insert({
-        opportunity_id: opportunityId, applicant_id: userId, message: applyMessage.trim(),
-      });
-      if (error) throw error;
-      setApplications((current) => current.includes(opportunityId) ? current : [...current, opportunityId]); setApplyMessage("");
-      Alert.alert("Postulación enviada", "El responsable de la oportunidad podrá verla.");
-    } catch (error) { Alert.alert("No se pudo postular", error instanceof Error ? error.message : "Intentá nuevamente."); }
-    finally { setBusy(false); }
-  }
-
-  async function setReferencePublication(referenceId: string, accepted: boolean) {
-    try {
-      const { error } = await supabase.from("work_references").update({
-        public_profile_accepted: accepted, status: accepted ? "accepted" : "declined",
-      }).eq("id", referenceId);
-      if (error) throw error;
-      setReferences((current) => current.map((item) => item.id === referenceId ? { ...item, public_profile_accepted: accepted, status: accepted ? "accepted" : "declined" } : item));
-    } catch (error) { Alert.alert("No se pudo actualizar la referencia", error instanceof Error ? error.message : "Intentá nuevamente."); }
-  }
+  async function setReferencePublication(referenceId:string,accepted:boolean) { try { await updateReferencePublication(referenceId,accepted);setReferences(current=>current.map(item=>item.id===referenceId?{...item,public_profile_accepted:accepted,status:accepted?"accepted":"declined"}:item)); } catch(error) { Alert.alert("No se pudo actualizar la referencia",error instanceof Error?error.message:"Intentá nuevamente."); } }
 
   if (booting) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
