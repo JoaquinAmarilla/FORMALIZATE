@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import * as SecureStore from "expo-secure-store";
 import type { Session } from "@supabase/supabase-js";
 import {
   ActivityIndicator, Alert, View,
@@ -6,6 +7,8 @@ import {
 import { useAuthSession } from "../features/auth/hooks/useAuthSession";
 import { useWorkspaceData } from "../features/workspace/hooks/useWorkspaceData";
 import { AuthScreen } from "../features/auth/components/AuthScreen";
+import { WorkerInterviewScreen, type WorkerInterviewAnswers } from "../features/onboarding/components/WorkerInterviewScreen";
+import { WorkerProfileReviewScreen } from "../features/onboarding/components/WorkerProfileReviewScreen";
 import { supabase } from "../services/supabase";
 import { ensureUserProfile, setUserRole, saveUserProfile, setUserProfileVisibility, createExperience, createSkill, createEducation, createOpportunity, createApplication, updateReferencePublication } from "../services/workspaceMutations";
 import { colors } from "../theme";
@@ -40,8 +43,44 @@ export function AppRoot() {
   const [opportunitySkills, setOpportunitySkills] = useState("");
   const [peopleNeeded, setPeopleNeeded] = useState("1");
   const [applyMessage, setApplyMessage] = useState("");
+  const [onboardingStage, setOnboardingStage] = useState<"interview" | "review" | null>(null);
+  const [interviewAnswers, setInterviewAnswers] = useState<WorkerInterviewAnswers>({});
+  const [profileIntroduction, setProfileIntroduction] = useState("");
   const { session, booting } = useAuthSession();
   const userId = session?.user.id;
+  const onboardingStorageKey = userId ? `formalizate:onboarding:${userId}` : null;
+
+  useEffect(() => {
+    let active = true;
+    const pending = session?.user.user_metadata?.formalizate_onboarding_pending === true;
+    if (!userId || !onboardingStorageKey || !pending) {
+      setOnboardingStage(null);
+      return () => { active = false; };
+    }
+    void SecureStore.getItemAsync(onboardingStorageKey).then((raw) => {
+      if (!active) return;
+      if (raw) {
+        try {
+          const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review" };
+          if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(draft.answers);
+          if (typeof draft.introduction === "string") setProfileIntroduction(draft.introduction);
+          setOnboardingStage(draft.stage === "review" ? "review" : "interview");
+        } catch {
+          setOnboardingStage("interview");
+        }
+      } else {
+        setOnboardingStage("interview");
+      }
+    }).catch(() => { if (active) setOnboardingStage("interview"); });
+    return () => { active = false; };
+  }, [userId, onboardingStorageKey, session?.user.user_metadata?.formalizate_onboarding_pending]);
+
+  useEffect(() => {
+    if (!onboardingStorageKey || !onboardingStage) return;
+    void SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: onboardingStage })).catch(() => {
+      Alert.alert("No se pudo guardar el avance", "Tus respuestas siguen en pantalla, pero no se pudo guardar una copia segura en este dispositivo.");
+    });
+  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction]);
 
   const syncProfileForm = useCallback((loaded: Profile | null) => {
     setFullName(loaded?.full_name ?? "");
@@ -70,7 +109,7 @@ export function AppRoot() {
     setBusy(true);
     try {
       if (authMode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim(), formalizate_onboarding_pending: true } } });
         if (error) throw error;
         if (!data.session) {
           Alert.alert("Revisá tu correo", "Supabase solicitó confirmar el correo antes de iniciar sesión.");
@@ -110,6 +149,36 @@ export function AppRoot() {
   if (booting) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
   if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
+
+  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
+    setInterviewAnswers(answers);
+    const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n");
+    setProfileIntroduction(intro);
+    setOnboardingStage("review");
+  }} onExit={() => Alert.alert("Salir de la entrevista", "Podés continuar más tarde. Tu avance se guarda en este dispositivo.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => setOnboardingStage(null) }])} saving={busy} />;
+
+  if (onboardingStage === "review") return <WorkerProfileReviewScreen fullName={fullName || profile?.full_name || ""} introduction={profileIntroduction} onChangeIntroduction={setProfileIntroduction} onBack={() => setOnboardingStage("interview")} saving={busy} onConfirm={() => {
+    if (!userId) return;
+    if (!profileIntroduction.trim()) { Alert.alert("Falta tu presentación", "Contá brevemente qué trabajos sabés hacer."); return; }
+    setBusy(true);
+    void (async () => {
+      try {
+        const updated = await saveUserProfile({ id: userId, full_name: fullName || profile?.full_name || "", headline: headline.trim(), location: location.trim(), bio: profileIntroduction.trim(), is_public: false });
+        setProfile(updated);
+        if (!roles.includes("worker")) await setUserRole(userId, "worker", true);
+        const { error } = await supabase.auth.updateUser({ data: { ...session.user.user_metadata, formalizate_onboarding_pending: false } });
+        if (error) throw error;
+        if (onboardingStorageKey) await SecureStore.deleteItemAsync(onboardingStorageKey);
+        setRoles(current => current.includes("worker") ? current : [...current, "worker"]);
+        setBio(profileIntroduction.trim());
+        setOnboardingStage(null);
+        await loadData(userId);
+        Alert.alert("Tu perfil está listo", "Guardamos tu presentación. Podés completar experiencias y habilidades cuando quieras.");
+      } catch (error) {
+        Alert.alert("No se pudo guardar el perfil", error instanceof Error ? error.message : "Intentá nuevamente.");
+      } finally { setBusy(false); }
+    })();
+  }} />;
 
   return <WorkspaceScreen {...{
     userId,
