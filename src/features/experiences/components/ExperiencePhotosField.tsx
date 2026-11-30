@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -36,13 +36,16 @@ export function ExperiencePhotosField({
   onMediaChange,
 }: ExperiencePhotosFieldProps) {
   const [media, setMedia] = useState<ExperienceMedia[]>(initialMedia ?? []);
+  const mediaRef = useRef<ExperienceMedia[]>(initialMedia ?? []);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const remainingSlots = Math.max(0, MAX_PHOTOS_PER_EXPERIENCE - media.length);
 
   useEffect(() => {
-    setMedia(initialMedia ?? []);
+    const nextMedia = initialMedia ?? [];
+    mediaRef.current = nextMedia;
+    setMedia(nextMedia);
   }, [experienceId, initialMedia]);
 
   useEffect(() => {
@@ -60,6 +63,7 @@ export function ExperiencePhotosField({
   }, [supabase]);
 
   function updateMedia(nextMedia: ExperienceMedia[]) {
+    mediaRef.current = nextMedia;
     setMedia(nextMedia);
     onMediaChange?.(nextMedia);
   }
@@ -106,7 +110,7 @@ export function ExperiencePhotosField({
       }
 
       setAccessToken(data.session.access_token);
-      let nextMedia = media;
+      let nextMedia = mediaRef.current;
       const failed: string[] = [];
 
       for (const asset of assets) {
@@ -147,17 +151,17 @@ export function ExperiencePhotosField({
         style: "destructive",
         onPress: () => {
           void (async () => {
-            setDeletingId(photo.id);
+            setDeletingIds((current) => current.includes(photo.id) ? current : [...current, photo.id]);
             try {
               await deleteExperiencePhoto(supabase, photo.id);
-              updateMedia(media.filter((item) => item.id !== photo.id));
+              updateMedia(mediaRef.current.filter((item) => item.id !== photo.id));
             } catch (error) {
               Alert.alert(
                 "No se pudo eliminar",
                 error instanceof Error ? error.message : "Intentá nuevamente.",
               );
             } finally {
-              setDeletingId(null);
+              setDeletingIds((current) => current.filter((id) => id !== photo.id));
             }
           })();
         },
@@ -193,11 +197,11 @@ export function ExperiencePhotosField({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Eliminar foto"
-                  disabled={deletingId === photo.id}
+                  disabled={deletingIds.includes(photo.id)}
                   onPress={() => confirmDelete(photo)}
                   style={styles.removeButton}
                 >
-                  {deletingId === photo.id ? (
+                  {deletingIds.includes(photo.id) ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
                     <Text style={styles.removeText}>×</Text>
