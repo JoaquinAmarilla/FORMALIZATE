@@ -36,3 +36,6 @@ jobs:
 
       - name: Verificar TypeScript
         run: npm run typecheck
+
+      - name: Verificar sintaxis del Worker de R2
+        run: node --check workers/formalizate-r2-api/worker.js
