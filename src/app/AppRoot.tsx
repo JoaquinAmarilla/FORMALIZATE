@@ -155,7 +155,7 @@ export function AppRoot() {
     const intro = [answers.intro, answers.tasks].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n");
     setProfileIntroduction(intro);
     setOnboardingStage("review");
-  }} onExit={() => Alert.alert("Salir de la entrevista", "Podés continuar más tarde. Tu avance se guarda en este dispositivo.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => setOnboardingStage(null) }])} saving={busy} />;
+  }} onExit={() => Alert.alert("Salir de la entrevista", "Podés continuar más tarde. Tu avance queda guardado en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => void signOut() }])} saving={busy} />;
 
   if (onboardingStage === "review") return <WorkerProfileReviewScreen fullName={fullName || profile?.full_name || ""} introduction={profileIntroduction} onChangeIntroduction={setProfileIntroduction} onBack={() => setOnboardingStage("interview")} saving={busy} onConfirm={() => {
     if (!userId) return;
