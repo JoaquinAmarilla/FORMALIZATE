@@ -43,6 +43,7 @@ export function AppRoot() {
   const [opportunitySkills, setOpportunitySkills] = useState("");
   const [peopleNeeded, setPeopleNeeded] = useState("1");
   const [onboardingStage, setOnboardingStage] = useState<"interview" | "review" | null>(null);
+  const [draftOwner, setDraftOwner] = useState<string | null>(null);
   const [interviewAnswers, setInterviewAnswers] = useState<WorkerInterviewAnswers>({});
   const [profileIntroduction, setProfileIntroduction] = useState("");
   const [interviewQuestionIndex, setInterviewQuestionIndex] = useState(0);
@@ -52,6 +53,7 @@ export function AppRoot() {
 
   useEffect(() => {
     let active = true;
+    setDraftOwner(null);
     setOnboardingStage(null);
     setInterviewAnswers({});
     setProfileIntroduction("");
@@ -63,6 +65,7 @@ export function AppRoot() {
     }
     void SecureStore.getItemAsync(onboardingStorageKey).then((raw) => {
       if (!active) return;
+      setDraftOwner(userId);
       if (raw) {
         try {
           const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review"; questionIndex?: number };
@@ -76,16 +79,16 @@ export function AppRoot() {
       } else {
         setOnboardingStage("interview");
       }
-    }).catch(() => { if (active) setOnboardingStage("interview"); });
+    }).catch(() => { if (active) { setDraftOwner(userId); setOnboardingStage("interview"); } });
     return () => { active = false; };
   }, [userId, onboardingStorageKey, session?.user.user_metadata?.formalizate_onboarding_pending]);
 
   useEffect(() => {
-    if (!onboardingStorageKey || !onboardingStage) return;
+    if (!onboardingStorageKey || !onboardingStage || draftOwner !== userId) return;
     void SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: onboardingStage, questionIndex: interviewQuestionIndex })).catch(() => {
       Alert.alert("No se pudo guardar el avance", "Tus respuestas siguen en pantalla, pero no se pudo guardar una copia segura en este dispositivo.");
     });
-  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction, interviewQuestionIndex]);
+  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction, interviewQuestionIndex, draftOwner, userId]);
 
   const syncProfileForm = useCallback((loaded: Profile | null) => {
     setFullName(loaded?.full_name ?? "");
@@ -154,6 +157,8 @@ export function AppRoot() {
   if (booting) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
   if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
+
+  if (session.user.user_metadata?.formalizate_onboarding_pending === true && draftOwner !== userId) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
   if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
     setInterviewAnswers(answers);
