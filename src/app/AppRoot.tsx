@@ -64,7 +64,7 @@ export function AppRoot() {
           const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review"; questionIndex?: number };
           if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(draft.answers);
           if (typeof draft.introduction === "string") setProfileIntroduction(draft.introduction);
-          if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 5) setInterviewQuestionIndex(draft.questionIndex!);
+          if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 40) setInterviewQuestionIndex(draft.questionIndex!);
           setOnboardingStage(draft.stage === "review" ? "review" : "interview");
         } catch {
           setOnboardingStage("interview");
@@ -155,7 +155,11 @@ export function AppRoot() {
     setInterviewAnswers(answers);
     const sections = [
       ["Sobre mí", answers.intro],
-      ["Tareas que realizo", answers.tasks],
+      ["Tareas que realizo (autodeclaradas)", (answers.tasks ?? "").split("\n").filter(Boolean).map(skill => skill + (answers["level:"+skill] ? " — " + answers["level:"+skill] : "")).join("\n")],
+      ["Antigüedad", answers.duration],
+      ["Tipos de trabajos", answers.projects],
+      ["Modalidades", answers.modality],
+      ["Zona", answers.zone],
       ["Cómo aprendí", answers.learning],
       ["Herramientas y materiales", answers.tools],
       ["Qué trabajo busco", answers.next_step],
@@ -164,7 +168,7 @@ export function AppRoot() {
       .filter(([, value]) => typeof value === "string" && value.trim())
       .map(([label, value]) => `${label}:\n${value.trim()}`)
       .join("\n\n");
-    setProfileIntroduction(intro);
+    setProfileIntroduction(intro.slice(0, 2000));
     setOnboardingStage("review");
   }} onExit={() => Alert.alert("Salir de la entrevista", "Antes de cerrar la sesión vamos a guardar tus respuestas en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => { void (async () => { if (onboardingStorageKey) { try { await SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: "interview", questionIndex: interviewQuestionIndex })); } catch { Alert.alert("No se pudo guardar el avance", "No cerramos la sesión para evitar que pierdas tus respuestas. Revisá el espacio disponible e intentá nuevamente."); return; } } await signOut(); })(); } }])} saving={busy} />;
 
