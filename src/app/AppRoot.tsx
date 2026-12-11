@@ -48,10 +48,14 @@ export function AppRoot() {
   const [interviewQuestionIndex, setInterviewQuestionIndex] = useState(0);
   const { session, booting } = useAuthSession();
   const userId = session?.user.id;
-  const onboardingStorageKey = userId ? `formalizate:onboarding:${userId}` : null;
+  const onboardingStorageKey = userId ? `formalizate.onboarding.${userId}` : null;
 
   useEffect(() => {
     let active = true;
+    setOnboardingStage(null);
+    setInterviewAnswers({});
+    setProfileIntroduction("");
+    setInterviewQuestionIndex(0);
     const pending = session?.user.user_metadata?.formalizate_onboarding_pending === true;
     if (!userId || !onboardingStorageKey || !pending) {
       setOnboardingStage(null);
