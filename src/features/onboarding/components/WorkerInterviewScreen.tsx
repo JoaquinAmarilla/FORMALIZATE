@@ -131,6 +131,11 @@ export function WorkerInterviewScreen({
           maxLength={2000}
           editable={!saving}
         />}
+        <Pressable accessibilityRole="button" disabled={saving} style={[styles.backButton, { marginTop: 16 }, saving && styles.disabled]} onPress={() => {
+          onChangeAnswer(question.id, "");
+          if (isLast) onFinish({ ...answers, [question.id]: "" });
+          else onChangeIndex(currentIndex + 1);
+        }}><Text style={styles.backText}>Omitir pregunta</Text></Pressable>
         <Text style={styles.hint}>No necesitás escribir mucho. Respondé con tus propias palabras.</Text>
       </ScrollView>
 
