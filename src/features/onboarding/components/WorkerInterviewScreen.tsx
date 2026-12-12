@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -62,6 +63,7 @@ export function WorkerInterviewScreen({
   onExit,
   saving = false,
 }: Props) {
+  const [custom, setCustom] = useState<{ id: string; value: string }>({ id: "", value: "" });
   const questions = interviewQuestions(answers);
   currentIndex = Math.max(0, Math.min(currentIndex, questions.length - 1));
   const question = questions[currentIndex];
@@ -119,7 +121,16 @@ export function WorkerInterviewScreen({
             onChangeAnswer(question.id, question.multiple ? (selected ? values.filter(v=>v!==option) : [...values,option]).join("\n") : option);
           }}><Text style={styles.backText}>{selected ? "✓ " : ""}{option}</Text></Pressable>;
         })}
-        {(!question.options?.length || question.multiple) && <TextInput
+        {question.multiple && question.placeholder ? <>
+          <TextInput accessibilityLabel={question.placeholder} value={custom.id === question.id ? custom.value : ""} onChangeText={value => setCustom({ id: question.id, value })} placeholder={question.placeholder} style={styles.answerInput} maxLength={200} editable={!saving} />
+          <Pressable accessibilityRole="button" disabled={saving || custom.id !== question.id || !custom.value.trim()} style={styles.backButton} onPress={() => {
+            const values = (answers[question.id] ?? "").split("\n").filter(Boolean);
+            const value = custom.value.trim().replace(/\s+/g, " ");
+            if (value && !values.includes(value) && values.length < 20) onChangeAnswer(question.id, [...values, value].join("\n"));
+            setCustom({ id: "", value: "" });
+          }}><Text style={styles.backText}>Agregar</Text></Pressable>
+          {(answers[question.id] ?? "").split("\n").filter(value => value && !question.options?.includes(value)).map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Quitar ${value}`} disabled={saving} style={styles.backButton} onPress={() => onChangeAnswer(question.id, (answers[question.id] ?? "").split("\n").filter(v => v !== value).join("\n"))}><Text style={styles.backText}>{value} · Quitar</Text></Pressable>)}
+        </> : !question.options?.length && <TextInput
           accessibilityLabel={question.prompt}
           multiline
           textAlignVertical="top"
