@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,40 +18,31 @@ type Question = {
   prompt: string;
   helper: string;
   placeholder: string;
+  options?: string[];
+  multiple?: boolean;
 };
 
-const questions = [
-  {
-    id: "intro",
-    prompt: "Contame un poco sobre vos y los trabajos que sabés hacer.",
-    helper: "Podés mencionar trabajos formales, changas, proyectos o tareas que hacés por tu cuenta.",
-    placeholder: "Por ejemplo: trabajé en construcción, hago instalaciones y también reparaciones…",
-  },
-  {
-    id: "tasks",
-    prompt: "¿Qué tareas hacés o hiciste en esos trabajos?",
-    helper: "Contá qué hacías en un día normal. No hace falta usar palabras técnicas.",
-    placeholder: "Me ocupaba de…",
-  },
-  {
-    id: "learning",
-    prompt: "¿Cómo aprendiste a hacer ese trabajo?",
-    helper: "Puede haber sido en otro empleo, con alguien que te enseñó, estudiando o practicando.",
-    placeholder: "Aprendí trabajando con…",
-  },
-  {
-    id: "tools",
-    prompt: "¿Qué herramientas, máquinas o materiales sabés utilizar?",
-    helper: "Mencioná todo lo que te resulte familiar, aunque no tengas certificados.",
-    placeholder: "Sé usar…",
-  },
-  {
-    id: "next_step",
-    prompt: "¿Qué tipo de trabajo te gustaría realizar ahora?",
-    helper: "Esto nos ayuda a mostrar oportunidades que tengan sentido para vos.",
-    placeholder: "Me gustaría trabajar en…",
-  },
-] as const satisfies readonly Question[];
+export function interviewQuestions(answers: WorkerInterviewAnswers): Question[] {
+  const masonry = /albañil|albanil|construcci[oó]n/i.test(answers.intro ?? "");
+  const plumbing = /plomer|fontaner/i.test(answers.intro ?? "");
+  const electrical = /electric/i.test(answers.intro ?? "");
+  const skills = masonry ? ["Levantar paredes","Hacer revoques","Colocar cerámicos","Preparar mezclas","Hacer contrapisos","Leer planos"] : plumbing ? ["Instalar cañerías","Reparar pérdidas","Instalar grifería"] : electrical ? ["Instalar luminarias","Cablear circuitos","Diagnosticar fallas"] : [];
+  return [
+    { id:"intro", prompt:"¿A qué te dedicás?", helper:"Contanos tu oficio.", placeholder:"Tu oficio" },
+    { id:"tasks", prompt:"¿Qué tareas sabés realizar?", helper:"Elegí varias o escribí otras.", placeholder:"Otras tareas", options:skills, multiple:true },
+    ...Array.from(new Set((answers.tasks ?? "").split("\n").map(x=>x.trim()).filter(Boolean))).slice(0,20).map(skill=>({ id:"level:"+skill, prompt:"¿Qué tan bien sabés hacer: "+skill+"?", helper:"Nivel autodeclarado.", placeholder:"", options:["Estoy aprendiendo","Puedo hacerlo con ayuda","Puedo hacerlo por mi cuenta","Puedo enseñar a otros"] })),
+    { id:"duration", prompt:"¿Hace cuánto trabajás en este oficio?", helper:"Incluí las changas.", placeholder:"", options:["Menos de 6 meses","Entre 6 meses y 1 año","Entre 1 y 3 años","Entre 3 y 5 años","Entre 5 y 10 años","Más de 10 años"] },
+    { id:"projects", prompt:"¿En qué tipos de trabajos participaste?", helper:"Elegí o agregá otros.", placeholder:"Otros trabajos", options:masonry?["Construcción de casas","Ampliaciones","Refacciones y reparaciones","Edificios","Muros y medianeras"]:[], multiple:true },
+    { id:"tools", prompt:"¿Qué herramientas sabés utilizar?", helper:"Elegí o agregá otras.", placeholder:"Otras herramientas", options:masonry?["Cuchara de albañil","Nivel y plomada","Mezcladora de cemento","Amoladora","Taladro"]:[], multiple:true },
+    { id:"modality", prompt:"¿Para quién trabajaste?", helper:"Podés elegir varias opciones.", placeholder:"", options:["Por mi cuenta","Para un contratista","Para una empresa","Con familiares o conocidos","Como ayudante"], multiple:true },
+    { id:"references", prompt:"¿Alguien puede recomendarte?", helper:"No es obligatorio.", placeholder:"", options:["Sí","Más adelante","No"] },
+    { id:"photos", prompt:"¿Tenés fotos de tus trabajos?", helper:"Podés agregarlas después.", placeholder:"", options:["Sí","Más adelante","No"] },
+    { id:"next_step", prompt:"¿Qué trabajo buscás?", helper:"Elegí varias opciones.", placeholder:"", options:["Trabajo fijo","Changas","Trabajo por obra","Como ayudante"], multiple:true },
+    { id:"zone", prompt:"¿En qué zonas podés trabajar?", helper:"Indicá las localidades o zonas.", placeholder:"Zona" },
+    { id:"learning", prompt:"¿Hiciste algún curso relacionado?", helper:"Contanos qué aprendiste, si querés.", placeholder:"Formación o aprendizaje" }
+  ];
+}
+
 
 type Props = {
   answers: WorkerInterviewAnswers;
@@ -71,6 +63,9 @@ export function WorkerInterviewScreen({
   onExit,
   saving = false,
 }: Props) {
+  const [custom, setCustom] = useState<{ id: string; value: string }>({ id: "", value: "" });
+  const questions = interviewQuestions(answers);
+  currentIndex = Math.max(0, Math.min(currentIndex, questions.length - 1));
   const question = questions[currentIndex];
   const isLast = currentIndex === questions.length - 1;
   const progress = Math.round(((currentIndex + 1) / questions.length) * 100);
@@ -119,7 +114,26 @@ export function WorkerInterviewScreen({
       >
         <Text style={styles.title}>{question.prompt}</Text>
         <Text style={styles.helper}>{question.helper}</Text>
-        <TextInput
+        {question.multiple && <Text style={styles.hint}>{(answers[question.id] ?? "").split("\n").filter(Boolean).length} de 20 opciones seleccionadas</Text>}
+        {question.options?.map(option => {
+          const selected = question.multiple ? (answers[question.id] ?? "").split("\n").includes(option) : answers[question.id] === option;
+          const atLimit = !!question.multiple && !selected && (answers[question.id] ?? "").split("\n").filter(Boolean).length >= 20;
+          return <Pressable key={option} accessibilityRole={question.multiple ? "checkbox" : "radio"} accessibilityState={{checked:selected,disabled:saving || atLimit}} disabled={saving || atLimit} style={[styles.backButton,{marginTop:10},selected && {borderColor:colors.primary,borderWidth:2}]} onPress={() => {
+            const values = (answers[question.id] ?? "").split("\n").filter(Boolean);
+            if (question.multiple && !selected && values.length >= 20) return;
+            onChangeAnswer(question.id, question.multiple ? (selected ? values.filter(v=>v!==option) : [...values,option]).join("\n") : option);
+          }}><Text style={styles.backText}>{selected ? "✓ " : ""}{option}</Text></Pressable>;
+        })}
+        {question.multiple && question.placeholder ? <>
+          <TextInput accessibilityLabel={question.placeholder} value={custom.id === question.id ? custom.value : ""} onChangeText={value => setCustom({ id: question.id, value })} placeholder={question.placeholder} style={styles.answerInput} maxLength={200} editable={!saving} />
+          <Pressable accessibilityRole="button" disabled={saving || custom.id !== question.id || !custom.value.trim() || (answers[question.id] ?? "").split("\n").filter(Boolean).length >= 20} style={styles.backButton} onPress={() => {
+            const values = (answers[question.id] ?? "").split("\n").filter(Boolean);
+            const value = custom.value.trim().replace(/\s+/g, " ");
+            if (value && !values.includes(value) && values.length < 20) onChangeAnswer(question.id, [...values, value].join("\n"));
+            setCustom({ id: "", value: "" });
+          }}><Text style={styles.backText}>Agregar</Text></Pressable>
+          {(answers[question.id] ?? "").split("\n").filter(value => value && !question.options?.includes(value)).map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Quitar ${value}`} disabled={saving} style={styles.backButton} onPress={() => onChangeAnswer(question.id, (answers[question.id] ?? "").split("\n").filter(v => v !== value).join("\n"))}><Text style={styles.backText}>{value} · Quitar</Text></Pressable>)}
+        </> : !question.options?.length && <TextInput
           accessibilityLabel={question.prompt}
           multiline
           textAlignVertical="top"
@@ -130,7 +144,12 @@ export function WorkerInterviewScreen({
           style={styles.answerInput}
           maxLength={2000}
           editable={!saving}
-        />
+        />}
+        <Pressable accessibilityRole="button" disabled={saving} style={[styles.backButton, { marginTop: 16 }, saving && styles.disabled]} onPress={() => {
+          onChangeAnswer(question.id, "");
+          if (isLast) onFinish({ ...answers, [question.id]: "" });
+          else onChangeIndex(currentIndex + 1);
+        }}><Text style={styles.backText}>Omitir pregunta</Text></Pressable>
         <Text style={styles.hint}>No necesitás escribir mucho. Respondé con tus propias palabras.</Text>
       </ScrollView>
 
