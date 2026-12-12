@@ -16,6 +16,11 @@ import { WorkspaceScreen } from "./WorkspaceScreen";
 import { styles } from "./appStyles";
 import type { Role, Tab, Profile } from "./types";
 
+function pruneSkillLevels(answers: WorkerInterviewAnswers): WorkerInterviewAnswers {
+  const selected = new Set((answers.tasks ?? "").split("\n").map(skill => skill.trim()).filter(Boolean));
+  return Object.fromEntries(Object.entries(answers).filter(([key]) => !key.startsWith("level:") || selected.has(key.slice(6))));
+}
+
 export function AppRoot() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("Inicio");
@@ -69,7 +74,7 @@ export function AppRoot() {
       if (raw) {
         try {
           const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review"; questionIndex?: number };
-          if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(draft.answers);
+          if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(pruneSkillLevels(draft.answers));
           if (typeof draft.introduction === "string") setProfileIntroduction(draft.introduction);
           if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 40) setInterviewQuestionIndex(draft.questionIndex!);
           setOnboardingStage(draft.stage === "review" ? "review" : "interview");
@@ -160,8 +165,8 @@ export function AppRoot() {
 
   if (session.user.user_metadata?.formalizate_onboarding_pending === true && draftOwner !== userId) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
 
-  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
-    setInterviewAnswers(answers);
+  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => pruneSkillLevels({ ...current, [questionId]: value }))} onFinish={(answers) => {
+    setInterviewAnswers(pruneSkillLevels(answers));
     const sections = [
       ["Sobre mí", answers.intro],
       ["Tareas que realizo (autodeclaradas)", (answers.tasks ?? "").split("\n").filter(Boolean).map(skill => skill + (answers["level:"+skill] ? " — " + answers["level:"+skill] : "")).join("\n")],
