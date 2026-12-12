@@ -114,16 +114,19 @@ export function WorkerInterviewScreen({
       >
         <Text style={styles.title}>{question.prompt}</Text>
         <Text style={styles.helper}>{question.helper}</Text>
+        {question.multiple && <Text style={styles.hint}>{(answers[question.id] ?? "").split("\n").filter(Boolean).length} de 20 opciones seleccionadas</Text>}
         {question.options?.map(option => {
           const selected = question.multiple ? (answers[question.id] ?? "").split("\n").includes(option) : answers[question.id] === option;
-          return <Pressable key={option} accessibilityRole={question.multiple ? "checkbox" : "radio"} accessibilityState={{checked:selected,disabled:saving}} disabled={saving} style={[styles.backButton,{marginTop:10},selected && {borderColor:colors.primary,borderWidth:2}]} onPress={() => {
+          const atLimit = !!question.multiple && !selected && (answers[question.id] ?? "").split("\n").filter(Boolean).length >= 20;
+          return <Pressable key={option} accessibilityRole={question.multiple ? "checkbox" : "radio"} accessibilityState={{checked:selected,disabled:saving || atLimit}} disabled={saving || atLimit} style={[styles.backButton,{marginTop:10},selected && {borderColor:colors.primary,borderWidth:2}]} onPress={() => {
             const values = (answers[question.id] ?? "").split("\n").filter(Boolean);
+            if (question.multiple && !selected && values.length >= 20) return;
             onChangeAnswer(question.id, question.multiple ? (selected ? values.filter(v=>v!==option) : [...values,option]).join("\n") : option);
           }}><Text style={styles.backText}>{selected ? "✓ " : ""}{option}</Text></Pressable>;
         })}
         {question.multiple && question.placeholder ? <>
           <TextInput accessibilityLabel={question.placeholder} value={custom.id === question.id ? custom.value : ""} onChangeText={value => setCustom({ id: question.id, value })} placeholder={question.placeholder} style={styles.answerInput} maxLength={200} editable={!saving} />
-          <Pressable accessibilityRole="button" disabled={saving || custom.id !== question.id || !custom.value.trim()} style={styles.backButton} onPress={() => {
+          <Pressable accessibilityRole="button" disabled={saving || custom.id !== question.id || !custom.value.trim() || (answers[question.id] ?? "").split("\n").filter(Boolean).length >= 20} style={styles.backButton} onPress={() => {
             const values = (answers[question.id] ?? "").split("\n").filter(Boolean);
             const value = custom.value.trim().replace(/\s+/g, " ");
             if (value && !values.includes(value) && values.length < 20) onChangeAnswer(question.id, [...values, value].join("\n"));
