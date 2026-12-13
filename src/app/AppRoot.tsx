@@ -16,6 +16,11 @@ import { WorkspaceScreen } from "./WorkspaceScreen";
 import { styles } from "./appStyles";
 import type { Role, Tab, Profile } from "./types";
 
+function pruneSkillLevels(answers: WorkerInterviewAnswers): WorkerInterviewAnswers {
+  const selected = new Set((answers.tasks ?? "").split("\n").map(skill => skill.trim()).filter(Boolean));
+  return Object.fromEntries(Object.entries(answers).filter(([key]) => !key.startsWith("level:") || selected.has(key.slice(6))));
+}
+
 export function AppRoot() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("Inicio");
@@ -43,15 +48,21 @@ export function AppRoot() {
   const [opportunitySkills, setOpportunitySkills] = useState("");
   const [peopleNeeded, setPeopleNeeded] = useState("1");
   const [onboardingStage, setOnboardingStage] = useState<"interview" | "review" | null>(null);
+  const [draftOwner, setDraftOwner] = useState<string | null>(null);
   const [interviewAnswers, setInterviewAnswers] = useState<WorkerInterviewAnswers>({});
   const [profileIntroduction, setProfileIntroduction] = useState("");
   const [interviewQuestionIndex, setInterviewQuestionIndex] = useState(0);
   const { session, booting } = useAuthSession();
   const userId = session?.user.id;
-  const onboardingStorageKey = userId ? `formalizate:onboarding:${userId}` : null;
+  const onboardingStorageKey = userId ? `formalizate.onboarding.${userId}` : null;
 
   useEffect(() => {
     let active = true;
+    setDraftOwner(null);
+    setOnboardingStage(null);
+    setInterviewAnswers({});
+    setProfileIntroduction("");
+    setInterviewQuestionIndex(0);
     const pending = session?.user.user_metadata?.formalizate_onboarding_pending === true;
     if (!userId || !onboardingStorageKey || !pending) {
       setOnboardingStage(null);
@@ -59,12 +70,13 @@ export function AppRoot() {
     }
     void SecureStore.getItemAsync(onboardingStorageKey).then((raw) => {
       if (!active) return;
+      setDraftOwner(userId);
       if (raw) {
         try {
           const draft = JSON.parse(raw) as { answers?: WorkerInterviewAnswers; introduction?: string; stage?: "interview" | "review"; questionIndex?: number };
-          if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(draft.answers);
+          if (draft.answers && typeof draft.answers === "object") setInterviewAnswers(pruneSkillLevels(draft.answers));
           if (typeof draft.introduction === "string") setProfileIntroduction(draft.introduction);
-          if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 5) setInterviewQuestionIndex(draft.questionIndex!);
+          if (Number.isInteger(draft.questionIndex) && draft.questionIndex! >= 0 && draft.questionIndex! < 40) setInterviewQuestionIndex(draft.questionIndex!);
           setOnboardingStage(draft.stage === "review" ? "review" : "interview");
         } catch {
           setOnboardingStage("interview");
@@ -72,16 +84,16 @@ export function AppRoot() {
       } else {
         setOnboardingStage("interview");
       }
-    }).catch(() => { if (active) setOnboardingStage("interview"); });
+    }).catch(() => { if (active) { setDraftOwner(userId); setOnboardingStage("interview"); } });
     return () => { active = false; };
   }, [userId, onboardingStorageKey, session?.user.user_metadata?.formalizate_onboarding_pending]);
 
   useEffect(() => {
-    if (!onboardingStorageKey || !onboardingStage) return;
+    if (!onboardingStorageKey || !onboardingStage || draftOwner !== userId) return;
     void SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: onboardingStage, questionIndex: interviewQuestionIndex })).catch(() => {
       Alert.alert("No se pudo guardar el avance", "Tus respuestas siguen en pantalla, pero no se pudo guardar una copia segura en este dispositivo.");
     });
-  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction, interviewQuestionIndex]);
+  }, [onboardingStorageKey, onboardingStage, interviewAnswers, profileIntroduction, interviewQuestionIndex, draftOwner, userId]);
 
   const syncProfileForm = useCallback((loaded: Profile | null) => {
     setFullName(loaded?.full_name ?? "");
@@ -151,11 +163,17 @@ export function AppRoot() {
 
   if (!session) return <AuthScreen busy={busy} authMode={authMode} setAuthMode={setAuthMode} fullName={fullName} setFullName={setFullName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onSubmit={() => void signInOrUp()} />;
 
-  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => ({ ...current, [questionId]: value }))} onFinish={(answers) => {
-    setInterviewAnswers(answers);
+  if (session.user.user_metadata?.formalizate_onboarding_pending === true && draftOwner !== userId) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>;
+
+  if (onboardingStage === "interview") return <WorkerInterviewScreen answers={interviewAnswers} currentIndex={interviewQuestionIndex} onChangeIndex={setInterviewQuestionIndex} onChangeAnswer={(questionId, value) => setInterviewAnswers(current => pruneSkillLevels({ ...current, [questionId]: value }))} onFinish={(answers) => {
+    setInterviewAnswers(pruneSkillLevels(answers));
     const sections = [
       ["Sobre mí", answers.intro],
-      ["Tareas que realizo", answers.tasks],
+      ["Tareas que realizo (autodeclaradas)", (answers.tasks ?? "").split("\n").filter(Boolean).map(skill => skill + (answers["level:"+skill] ? " — " + answers["level:"+skill] : "")).join("\n")],
+      ["Antigüedad", answers.duration],
+      ["Tipos de trabajos", answers.projects],
+      ["Modalidades", answers.modality],
+      ["Zona", answers.zone],
       ["Cómo aprendí", answers.learning],
       ["Herramientas y materiales", answers.tools],
       ["Qué trabajo busco", answers.next_step],
@@ -164,7 +182,7 @@ export function AppRoot() {
       .filter(([, value]) => typeof value === "string" && value.trim())
       .map(([label, value]) => `${label}:\n${value.trim()}`)
       .join("\n\n");
-    setProfileIntroduction(intro);
+    setProfileIntroduction(intro.slice(0, 2000));
     setOnboardingStage("review");
   }} onExit={() => Alert.alert("Salir de la entrevista", "Antes de cerrar la sesión vamos a guardar tus respuestas en este dispositivo. Al volver a ingresar, vas a poder continuar.", [{ text: "Seguir", style: "cancel" }, { text: "Salir", onPress: () => { void (async () => { if (onboardingStorageKey) { try { await SecureStore.setItemAsync(onboardingStorageKey, JSON.stringify({ answers: interviewAnswers, introduction: profileIntroduction, stage: "interview", questionIndex: interviewQuestionIndex })); } catch { Alert.alert("No se pudo guardar el avance", "No cerramos la sesión para evitar que pierdas tus respuestas. Revisá el espacio disponible e intentá nuevamente."); return; } } await signOut(); })(); } }])} saving={busy} />;
 
