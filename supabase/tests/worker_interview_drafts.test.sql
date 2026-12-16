@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(8);
+select plan(14);
 insert into auth.users (id, email) values
  ('d1000000-0000-4000-8000-000000000001','draft-test-a@example.invalid'),
  ('d1000000-0000-4000-8000-000000000002','draft-test-b@example.invalid');
@@ -20,6 +20,15 @@ select is((with removed as (delete from public.worker_interview_drafts where scr
 reset role;
 set local role anon;
 select throws_ok($$select * from public.worker_interview_drafts$$,'42501',null,'anonymous cannot read drafts');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+select throws_ok($update public.worker_interview_drafts set profile_id='d1000000-0000-4000-8000-000000000002' where script_version='test-v1'$,'42501',null,'owner cannot transfer draft');
+select throws_ok($update public.worker_interview_drafts set script_version='test-v2' where script_version='test-v1'$,'42501',null,'owner cannot change script version');
+select throws_ok($update public.worker_interview_drafts set answers='[]'::jsonb where script_version='test-v1'$,'23514',null,'answers must be an object');
+select throws_ok($update public.worker_interview_drafts set stage='published' where script_version='test-v1'$,'23514',null,'draft cannot enter published stage');
+select is((with removed as (delete from public.worker_interview_drafts where script_version='test-v1' returning 1) select count(*) from removed),1::bigint,'owner can delete draft');
+select is((select count(*) from public.worker_interview_drafts where script_version='test-v1'),0::bigint,'deleted draft cannot be resumed');
 reset role;
 select * from finish();
 rollback;
