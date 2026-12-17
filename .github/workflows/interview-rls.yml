@@ -1,0 +1,26 @@
+name: Interview draft RLS
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/interview-rls.yml'
+permissions:
+  contents: read
+jobs:
+  local-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.39.2
+      - name: Start disposable database
+        run: supabase start
+      - name: Run database tests
+        run: supabase test db
+      - name: Stop disposable services
+        if: always()
+        run: supabase stop --no-backup
