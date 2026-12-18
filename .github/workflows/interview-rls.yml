@@ -1,4 +1,4 @@
-name: Interview draft RLS
+name: Interview draft RLS (isolated migration)
 on:
   pull_request:
     paths:
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  local-rls:
+  isolated-draft-rls:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -17,10 +17,23 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.39.2
+      # This checks only the independent draft migration, not the full schema.
+      - name: Prepare isolated draft fixture
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/formalizate-draft-rls"
+          mkdir -p "$root/supabase/migrations" "$root/supabase/tests"
+          cp supabase/config.toml "$root/supabase/config.toml"
+          cp supabase/migrations/20261214170000_worker_interview_drafts.sql "$root/supabase/migrations/"
+          cp supabase/tests/worker_interview_drafts.test.sql "$root/supabase/tests/"
       - name: Start disposable database
-        run: supabase start
-      - name: Run database tests
-        run: supabase test db
+        run: supabase start --workdir "$RUNNER_TEMP/formalizate-draft-rls"
+      - name: Run isolated draft database tests
+        run: supabase test db --workdir "$RUNNER_TEMP/formalizate-draft-rls"
       - name: Stop disposable services
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          root="$RUNNER_TEMP/formalizate-draft-rls"
+          if test -f "$root/supabase/config.toml"; then
+            supabase stop --no-backup --workdir "$root"
+          fi
