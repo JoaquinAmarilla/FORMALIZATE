@@ -6,18 +6,21 @@
  * Required environment:
  *   SUPABASE_URL, SUPABASE_ANON_KEY, OWNER_EMAIL, OWNER_PASSWORD,
  *   OWNER_EXPERIENCE_ID, OTHER_EMAIL, OTHER_PASSWORD
- * Optional:
- *   EXPERIENCE_MEDIA_API_URL (defaults to the deployed Worker URL)
+ *   EXPERIENCE_MEDIA_API_URL, EXPERIENCE_MEDIA_TEST_ISOLATED=1
+ * Both endpoints must be local loopback HTTP origins. Run the Worker with
+ * local R2 storage and local Supabase bindings; never use remote bindings.
  *
  * Use a dedicated owner experience with no existing photos. The script uploads
  * temporary objects and removes every object it creates, including on failure.
  */
 
-const supabaseUrl = required("SUPABASE_URL").replace(/\/$/, "");
+if (process.env.EXPERIENCE_MEDIA_TEST_ISOLATED !== "1") {
+  throw new Error("Explicit local test isolation required");
+}
+const supabaseUrl = localOrigin("SUPABASE_URL");
 const anonKey = required("SUPABASE_ANON_KEY");
 const ownerExperienceId = required("OWNER_EXPERIENCE_ID");
-const apiUrl = (process.env.EXPERIENCE_MEDIA_API_URL ??
-  "https://formalizate-r2-api.formalizate-api.workers.dev").replace(/\/$/, "");
+const apiUrl = localOrigin("EXPERIENCE_MEDIA_API_URL");
 
 const checks = [];
 const createdMediaIds = [];
@@ -32,6 +35,15 @@ function required(name) {
   return value;
 }
 
+function localOrigin(name) {
+  const url = new URL(required(name));
+  if (url.protocol !== "http:" || !["127.0.0.1", "[::1]"].includes(url.hostname) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error(name + " must be an explicit local loopback HTTP origin");
+  }
+  return url.origin;
+}
+
 function check(name, condition, details = "") {
   if (!condition) {
     throw new Error(`${name} failed${details ? `: ${details}` : ""}`);
@@ -40,8 +52,12 @@ function check(name, condition, details = "") {
   console.log(`PASS ${name}`);
 }
 
+function isolatedFetch(url, options) {
+  return fetch(url, { ...options, redirect: "error" });
+}
+
 async function signIn(email, password) {
-  const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+  const response = await isolatedFetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: anonKey, "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -62,7 +78,7 @@ function photoForm(experienceId, bytes = png, type = "image/png") {
 }
 
 async function upload(token, experienceId, bytes = png, type = "image/png") {
-  return fetch(`${apiUrl}/upload`, {
+  return isolatedFetch(`${apiUrl}/upload`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: photoForm(experienceId, bytes, type),
@@ -70,7 +86,7 @@ async function upload(token, experienceId, bytes = png, type = "image/png") {
 }
 
 async function apiRequest(token, mediaId, method) {
-  return fetch(`${apiUrl}/media/${encodeURIComponent(mediaId)}`, {
+  return isolatedFetch(`${apiUrl}/media/${encodeURIComponent(mediaId)}`, {
     method,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
@@ -80,7 +96,7 @@ async function listOwnerMedia(token) {
   const url = new URL(`${supabaseUrl}/rest/v1/experience_media`);
   url.searchParams.set("experience_id", `eq.${ownerExperienceId}`);
   url.searchParams.set("select", "id");
-  const response = await fetch(url, {
+  const response = await isolatedFetch(url, {
     headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -178,14 +194,14 @@ try {
   console.error(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 } finally {
-  const cleanupToken = process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD
+  const cleanupToken = createdMediaIds.length > 0 && process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD
     ? await signIn(process.env.OWNER_EMAIL, process.env.OWNER_PASSWORD).catch(() => null)
     : null;
   if (cleanupToken) {
     for (const mediaId of createdMediaIds.reverse()) {
       const response = await apiRequest(cleanupToken, mediaId, "DELETE").catch(() => null);
-      if (response && !response.ok && response.status !== 404) {
-        console.error(`CLEANUP WARNING media ${mediaId}: HTTP ${response.status}`);
+      if (!response || (!response.ok && response.status !== 404)) {
+        console.error(`CLEANUP WARNING media ${mediaId}: ${response ? `HTTP ${response.status}` : "network request failed"}`);
         process.exitCode = 1;
       }
     }
