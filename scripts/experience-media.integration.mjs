@@ -200,8 +200,8 @@ try {
   if (cleanupToken) {
     for (const mediaId of createdMediaIds.reverse()) {
       const response = await apiRequest(cleanupToken, mediaId, "DELETE").catch(() => null);
-      if (response && !response.ok && response.status !== 404) {
-        console.error(`CLEANUP WARNING media ${mediaId}: HTTP ${response.status}`);
+      if (!response || (!response.ok && response.status !== 404)) {
+        console.error(`CLEANUP WARNING media ${mediaId}: ${response ? `HTTP ${response.status}` : "network request failed"}`);
         process.exitCode = 1;
       }
     }
