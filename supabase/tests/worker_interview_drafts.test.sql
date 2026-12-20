@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(19);
 insert into auth.users (id, email) values
  ('d1000000-0000-4000-8000-000000000001','draft-test-a@example.invalid'),
  ('d1000000-0000-4000-8000-000000000002','draft-test-b@example.invalid');
@@ -12,6 +12,11 @@ select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001'
 select lives_ok($$insert into public.worker_interview_drafts(script_version,answers) values ('test-v1','{"intro":"Albañilería"}')$$,'owner can create draft');
 select is((select count(*) from public.worker_interview_drafts where script_version='test-v1'),1::bigint,'owner can resume draft');
 select lives_ok($$update public.worker_interview_drafts set stage='review' where script_version='test-v1'$$,'owner can edit draft');
+select is((select revision from public.worker_interview_drafts where script_version='test-v1'),2::bigint,'server increments revision');
+with changed as (update public.worker_interview_drafts set stage='interview' where script_version='test-v1' and revision=1 returning 1) select is(count(*),0::bigint,'stale revision cannot overwrite draft') from changed;
+with changed as (update public.worker_interview_drafts set stage='interview' where script_version='test-v1' and revision=2 returning revision) select is(max(revision),3::bigint,'current revision permits update') from changed;
+select throws_ok($update public.worker_interview_drafts set revision=99 where script_version='test-v1'$,'42501',null,'client cannot change revision');
+select throws_ok($insert into public.worker_interview_drafts(script_version,revision) values ('forged-revision',99)$,'42501',null,'client cannot supply revision on insert');
 select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.worker_interview_drafts where script_version='test-v1'),0::bigint,'other user cannot read draft');
 with changed as (update public.worker_interview_drafts set stage='interview' where script_version='test-v1' returning 1) select is(count(*),0::bigint,'other user cannot update draft') from changed;
