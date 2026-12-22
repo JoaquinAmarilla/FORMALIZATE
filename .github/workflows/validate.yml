@@ -5,12 +5,15 @@ on:
     branches:
       - main
       - feat/mvp-core-experience
+      - integration/worker-interview-validation
   push:
     branches:
       - main
       - chore/mobile-app-foundation
       - feat/mvp-core-experience
       - feat/supabase-backend-foundation
+
+      - integration/worker-interview-validation
 
 permissions:
   contents: read
