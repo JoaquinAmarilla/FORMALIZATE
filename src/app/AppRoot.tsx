@@ -7,12 +7,14 @@ import {
 } from "react-native";
 import { demoCandidates, demoOpportunities, demoProfile } from "../data/demoData";
 import type { ActivityPost, Opportunity, OpportunityType, ProfessionalProfile, UserRole } from "../domain/types";
+import { WorkerInterviewScreen } from "../features/onboarding/components/WorkerInterviewScreen";
+import { preview, type Answers } from "../features/onboarding/adaptiveInterview";
 import { colors } from "../theme";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import { handleAuthDeepLink } from "../features/auth/authDeepLink";
 import { resendConfirmation, signInWithEmail, signUpWithEmail } from "../features/auth/authService";
 
-type Screen = "auth" | "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications" | "directory";
+type Screen = "interview" | "auth" | "welcome" | "home" | "opportunities" | "profile" | "publish" | "activity" | "references" | "applications" | "directory";
 type OpportunityFilter = "all" | "employment" | "service";
 
 const roleLabels: Record<UserRole, string> = {
@@ -25,6 +27,7 @@ export function AppRoot() {
   const [screen, setScreen] = useState<Screen>("auth");
   const [authReady, setAuthReady] = useState(false);
   const handledAuthUrl = useRef<string | null>(null);
+  const authenticatedUser = useRef<string | null>(null);
   const incomingUrl = ExpoLinking.useURL();
   const [profile, setProfile] = useState<ProfessionalProfile>(demoProfile);
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
@@ -51,12 +54,15 @@ export function AppRoot() {
     }
     let mounted = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (mounted && data.session) setScreen("welcome");
+      if (mounted && data.session && authenticatedUser.current !== data.session.user.id) { authenticatedUser.current = data.session.user.id; setScreen("welcome"); }
       if (mounted) setAuthReady(true);
     }).catch(() => { if (mounted) setAuthReady(true); });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")) setScreen("welcome");
-      if (event === "SIGNED_OUT") setScreen("auth");
+      if (session && authenticatedUser.current !== session.user.id) {
+        authenticatedUser.current = session.user.id;
+        setName(""); setHeadline(""); setScreen("welcome");
+      }
+      if (event === "SIGNED_OUT") { authenticatedUser.current = null; setName(""); setHeadline(""); setScreen("auth"); }
     });
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, []);
@@ -84,8 +90,17 @@ export function AppRoot() {
       Alert.alert("Completá tu nombre", "Necesitamos tu nombre para crear el perfil inicial.");
       return;
     }
-    setProfile(current => ({ ...current, fullName: nextName, headline: headline.trim() || "Perfil profesional", roles: [activeRole] }));
-    setScreen("home");
+    setProfile({ id: "", fullName: nextName, headline: headline.trim() || "Perfil profesional", roles: [activeRole],
+      bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
+    setScreen(activeRole === "worker" ? "interview" : "home");
+  };
+
+  const confirmInterview = (answers: Answers) => {
+    setProfile(current => ({ ...current, headline: answers.oficio || current.headline, bio: preview(answers).description,
+      location: answers.zonas?.join(", ") || "", skills: (answers.habilidades ?? []).map((name, index) => ({
+        id: String(index), name, level: answers.niveles?.[name] ?? "Sin indicar", evidence: "declared"
+      })) }));
+    setScreen("profile");
   };
 
   const addActivity = () => {
@@ -157,6 +172,8 @@ export function AppRoot() {
       ) : screen === "welcome" ? (
         <WelcomeScreen name={name} setName={setName} headline={headline} setHeadline={setHeadline}
           activeRole={activeRole} setActiveRole={setActiveRole} onContinue={finishOnboarding} />
+      ) : screen === "interview" ? (
+        <WorkerInterviewScreen onFinish={confirmInterview} onExit={() => setScreen("welcome")} />
       ) : (
         <>
           <View style={styles.topBar}>
@@ -168,6 +185,7 @@ export function AppRoot() {
             {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
+            {screen === "profile" && profile.roles.includes("worker") && <SecondaryButton label="Editar entrevista privada" onPress={() => navigate("interview")} />}
             {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
@@ -511,3 +529,4 @@ const styles = StyleSheet.create({
   navText: { color: colors.mutedText, fontSize: 11, fontWeight: "700" },
   navTextActive: { color: colors.primary }
 });
+
