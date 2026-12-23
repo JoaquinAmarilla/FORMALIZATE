@@ -23,3 +23,34 @@ test('availability is not evidence and removed skills stay absent', () => {
   assert.equal(p.source, 'autodeclarado');
   assert.deepEqual(p.verifiedEvidence, []);
 });
+
+import { answerQuestion, normalizeAnswers, questionIndex } from '../src/features/onboarding/adaptiveInterview.ts';
+test('custom skill text is bounded and normalized for stable draft question IDs', () => {
+  const a = normalizeAnswers({ habilidades: [' Revoque ', 'Revoque', 'x'.repeat(121), ''] });
+  assert.deepEqual(a.habilidades, ['Revoque']);
+  assert.equal(questions(a)[2].id, 'nivel:Revoque');
+  assert.equal(questionIndex(a, 'nivel:Revoque'), 2);
+  assert.equal(questionIndex(a, 'nivel:missing'), 0);
+});
+test('changing trade removes stale trade-specific declarations', () => {
+  const a = answerQuestion({ oficio: 'albañilería', habilidades: ['Revoque'], niveles: { Revoque: 'enseña' }, obras: ['Obra nueva'], herramientas: ['Nivel'] }, questions({})[0], 'electricidad');
+  assert.deepEqual(a.habilidades, []);
+  assert.deepEqual(a.niveles, {});
+  assert.deepEqual(a.obras, []);
+  assert.ok(!preview(a).description.includes('Revoque'));
+});
+test('individual levels can be skipped or edited and removed skills lose levels', () => {
+  let a = normalizeAnswers({ oficio:'albañilería', habilidades:['Revoque','Nivel'] });
+  const level = questions(a).find(q => q.id === 'nivel:Revoque');
+  a = answerQuestion(a, level, 'autónomo');
+  assert.equal(a.niveles.Revoque, 'autónomo');
+  a = answerQuestion(a, level, '');
+  assert.equal(a.niveles.Revoque, undefined);
+  a = answerQuestion(a, level, 'enseña');
+  a = answerQuestion(a, questions(a)[1], ['Nivel']);
+  assert.equal(a.niveles.Revoque, undefined);
+});
+test('unknown prototype names and invalid stored data are not treated as catalog or evidence', () => {
+  assert.deepEqual(questions({oficio:'constructor'})[1].options, []);
+  assert.deepEqual(normalizeAnswers({ habilidades:[123,'Nivel'], niveles:{Nivel:'certificado'} }).niveles, {});
+});
