@@ -47,6 +47,15 @@ export function AppRoot() {
   const [priceMode, setPriceMode] = useState<"public" | "quote">("quote");
   const [publicPrice, setPublicPrice] = useState("");
 
+  function resetAccountState() {
+    setProfile({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
+    setActiveRole("worker"); setFilter("all"); setOpportunities(demoOpportunities);
+    setApplications([]); setCandidateSearch(""); setName(""); setHeadline(""); setPostText("");
+    setOpportunityType("employment"); setOpportunityTitle(""); setOpportunityDescription("");
+    setOpportunityLocation(""); setOpportunitySkills(""); setPeopleNeeded("1");
+    setPriceMode("quote"); setPublicPrice("");
+  }
+
   useEffect(() => {
     if (!supabase) {
       setAuthReady(true);
@@ -54,15 +63,15 @@ export function AppRoot() {
     }
     let mounted = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (mounted && data.session && authenticatedUser.current !== data.session.user.id) { authenticatedUser.current = data.session.user.id; setScreen("welcome"); }
+      if (mounted && data.session && authenticatedUser.current !== data.session.user.id) { authenticatedUser.current = data.session.user.id; resetAccountState(); setScreen("welcome"); }
       if (mounted) setAuthReady(true);
     }).catch(() => { if (mounted) setAuthReady(true); });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && authenticatedUser.current !== session.user.id) {
         authenticatedUser.current = session.user.id;
-        setName(""); setHeadline(""); setScreen("welcome");
+        resetAccountState(); setScreen("welcome");
       }
-      if (event === "SIGNED_OUT") { authenticatedUser.current = null; setName(""); setHeadline(""); setScreen("auth"); }
+      if (event === "SIGNED_OUT") { authenticatedUser.current = null; resetAccountState(); setScreen("auth"); }
     });
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, []);
