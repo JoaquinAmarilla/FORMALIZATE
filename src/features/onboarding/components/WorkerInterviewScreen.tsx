@@ -1,18 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../../../theme";
 import { answerQuestion, cleanList, normalizeAnswers, preview, questionIndex, questions, type Answers } from "../adaptiveInterview";
-import { loadDraft, saveDraft, type Draft } from "../interviewDraft";
+import { deleteDraft, loadDraft, saveDraft, type Draft } from "../interviewDraft";
 
-type Props = { temporary?: boolean; onFinish: (answers: Answers) => void; onExit: () => void };
+type Props = { onDeleted?: () => void; temporary?: boolean; onFinish: (answers: Answers) => void; onExit: () => void };
 
-export function WorkerInterviewScreen({ onFinish, onExit, temporary = false }: Props) {
+export function WorkerInterviewScreen({ onDeleted, onFinish, onExit, temporary = false }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [custom, setCustom] = useState("");
   const mounted = useRef(false);
   const locked = useRef(false);
+
+  async function remove(current: Draft) {
+    if (!mounted.current || locked.current || temporary) return;
+    locked.current = true;
+    setBusy(true); setError("");
+    try {
+      await deleteDraft(current);
+      if (mounted.current) (onDeleted ?? onExit)();
+    } catch (e) {
+      if (mounted.current) setError(e instanceof Error ? e.message : "No pudimos borrar el borrador.");
+    } finally {
+      locked.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
 
   async function recover() {
     if (locked.current) return;
@@ -123,6 +138,11 @@ export function WorkerInterviewScreen({ onFinish, onExit, temporary = false }: P
         {button("Omitir", () => move(1, true))}
         {i > 0 && button("Anterior", () => move(-1))}
       </>}
+      {!temporary && draft && draft.revision !== null && button("Borrar entrevista privada", () =>
+        Alert.alert("¿Borrar la entrevista?", "Se eliminarán tus respuestas guardadas y los cambios de esta pantalla. Tu cuenta seguirá activa.", [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Borrar", style: "destructive", onPress: () => void remove(draft) }
+        ]))}
     </ScrollView>
   </KeyboardAvoidingView>;
 }

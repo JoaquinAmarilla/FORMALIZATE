@@ -35,3 +35,15 @@ export async function saveDraft(draft: Draft): Promise<Draft> {
   if (result.error || !result.data) throw new Error("No pudimos guardar el borrador. Tus cambios siguen en esta pantalla.");
   return { ...draft, answers, revision: Number(result.data.revision) };
 }
+
+export async function deleteDraft(draft: Draft): Promise<void> {
+  if (draft.revision === null) return;
+  const client = requireSupabase();
+  const { data, error } = await client.auth.getUser();
+  if (error || data.user?.id !== draft.owner) throw new Error("La sesión cambió. Volvé a iniciar sesión.");
+  const result = await client.from("worker_interview_drafts").delete()
+    .eq("profile_id", draft.owner).eq("script_version", version)
+    .eq("revision", draft.revision).select("profile_id").maybeSingle();
+  if (result.error) throw new Error("No pudimos borrar tu entrevista. Volvé a intentarlo.");
+  if (!result.data) throw new Error("El borrador cambió. Recuperá la última versión antes de borrarlo.");
+}
