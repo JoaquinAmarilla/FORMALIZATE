@@ -32,10 +32,23 @@ jobs:
           node-version: 22
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci
 
       - name: Verificar compatibilidad Expo
         run: npx expo install --check
 
       - name: Verificar TypeScript
         run: npm run typecheck
+
+
+  interview-tests:
+    name: Pruebas del motor de entrevista
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:interview

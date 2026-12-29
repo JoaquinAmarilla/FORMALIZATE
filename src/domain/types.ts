@@ -6,7 +6,7 @@ export type ReferenceStatus = "pending" | "accepted" | "declined";
 export interface Skill {
   id: string;
   name: string;
-  level: "Inicial" | "Intermedio" | "Avanzado";
+  level: "Inicial" | "Intermedio" | "Avanzado" | "aprendiendo" | "con ayuda" | "autónomo" | "enseña" | "Sin indicar";
   evidence: "declared" | "supported" | "certified";
 }
 
@@ -61,3 +61,4 @@ export interface Opportunity {
   publicPrice?: string;
   contactPhone: string;
 }
+
