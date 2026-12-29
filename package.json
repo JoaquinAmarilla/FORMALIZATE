@@ -8,7 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
-    "test:interview": "node --experimental-strip-types --test tests/adaptiveInterview.test.mjs"
+    "test:interview": "node --experimental-strip-types --test tests/adaptiveInterview.test.mjs tests/profileStore.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
