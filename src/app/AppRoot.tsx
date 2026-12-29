@@ -1,3 +1,4 @@
+import { readProfile, saveProfile } from "../features/profile/profileStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as ExpoLinking from "expo-linking";
 import type { ReactNode } from "react";
@@ -27,6 +28,12 @@ export function AppRoot() {
   const [authReady, setAuthReady] = useState(false);
   const handledAuthUrl = useRef<string | null>(null);
   const authenticatedUser = useRef<string | null>(null);
+  const [owner, setOwner] = useState<string | null>(null);
+  const [sync, setSync] = useState<"loading" | "ready" | "saving" | "failed">("loading");
+  const [retry, setRetry] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const epoch = useRef(0);
+  const saving = useRef(false);
   const incomingUrl = ExpoLinking.useURL();
   const [profile, setProfile] = useState<ProfessionalProfile>({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
@@ -60,20 +67,38 @@ export function AppRoot() {
       setAuthReady(true);
       return;
     }
-    let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (mounted && data.session && authenticatedUser.current !== data.session.user.id) { authenticatedUser.current = data.session.user.id; resetAccountState(); setScreen("welcome"); }
-      if (mounted) setAuthReady(true);
-    }).catch(() => { if (mounted) setAuthReady(true); });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && authenticatedUser.current !== session.user.id) {
-        authenticatedUser.current = session.user.id;
-        resetAccountState(); setScreen("welcome");
-      }
-      if (event === "SIGNED_OUT") { authenticatedUser.current = null; resetAccountState(); setScreen("auth"); }
+      setAuthReady(true);
+      const id = session?.user.id ?? null;
+      if (id === authenticatedUser.current) return;
+      epoch.current++;
+      saving.current = false;
+      authenticatedUser.current = id;
+      resetAccountState();
+      setVisible(false);
+      setSync("loading");
+      setOwner(id);
+      setScreen(id ? "welcome" : "auth");
     });
-    return () => { mounted = false; listener.subscription.unsubscribe(); };
+    return () => { epoch.current++; listener.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (!owner || !supabase) return;
+    let active = true;
+    setSync("loading");
+    readProfile(supabase, owner).then(saved => {
+      if (!active || authenticatedUser.current !== owner) return;
+      setName(saved.fullName);
+      setHeadline(saved.headline);
+      setVisible(saved.isPublic);
+      setActiveRole(saved.roles[0] ?? "worker");
+      setProfile(current => ({ ...current, id: owner, fullName: saved.fullName,
+        headline: saved.headline, roles: saved.roles }));
+      setSync("ready");
+    }).catch(() => { if (active && authenticatedUser.current === owner) setSync("failed"); });
+    return () => { active = false; };
+  }, [owner, retry]);
 
   useEffect(() => {
     if (!incomingUrl || handledAuthUrl.current === incomingUrl) return;
@@ -81,7 +106,6 @@ export function AppRoot() {
     handledAuthUrl.current = incomingUrl;
     handleAuthDeepLink(incomingUrl).then(() => {
       Alert.alert("Correo verificado", "Tu cuenta quedó confirmada. Sigamos con tu perfil profesional.");
-      setScreen("welcome");
     }).catch(error => {
       Alert.alert("No pudimos verificar el correo", error instanceof Error ? error.message : "Solicitá un nuevo enlace de verificación.");
     });
@@ -92,15 +116,28 @@ export function AppRoot() {
     [filter, opportunities]
   );
 
-  const finishOnboarding = () => {
+  const finishOnboarding = async () => {
     const nextName = name.trim();
     if (!nextName) {
       Alert.alert("Completá tu nombre", "Necesitamos tu nombre para crear el perfil inicial.");
       return;
     }
-    setProfile({ id: "", fullName: nextName, headline: headline.trim() || "Perfil profesional", roles: [activeRole],
-      bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
-    setScreen(activeRole === "worker" ? "interview" : "home");
+    if (!supabase || !owner || owner !== authenticatedUser.current || saving.current || sync !== "ready") return;
+    const currentEpoch = epoch.current;
+    saving.current = true;
+    setSync("saving");
+    try {
+      const saved = await saveProfile(supabase, owner, nextName, headline, activeRole);
+      if (currentEpoch !== epoch.current) return;
+      setName(saved.fullName); setHeadline(saved.headline);
+      setProfile(current => ({ ...current, id: owner, fullName: saved.fullName,
+        headline: saved.headline || "Perfil profesional", roles: saved.roles }));
+      setScreen(activeRole === "worker" ? "interview" : "home");
+    } catch {
+      if (currentEpoch === epoch.current) Alert.alert("No pudimos confirmar todos los cambios", "Revisá la conexión y volvé a guardar. Los roles existentes se conservan.");
+    } finally {
+      if (currentEpoch === epoch.current) { saving.current = false; setSync("ready"); }
+    }
   };
 
   const confirmInterview = (answers: Answers) => {
@@ -179,7 +216,11 @@ export function AppRoot() {
       {screen === "auth" ? (
         <AuthScreen configured={isSupabaseConfigured && authReady} onSignUp={signUpWithEmail} onSignIn={signInWithEmail} onResend={resendConfirmation} />
       ) : screen === "welcome" ? (
-        <WelcomeScreen name={name} setName={setName} headline={headline} setHeadline={setHeadline}
+        sync !== "ready" ? <View style={styles.welcome}>
+          <Text style={styles.body}>{sync === "failed" ? "No pudimos recuperar tu perfil." : sync === "saving" ? "Guardando tu perfil…" : "Recuperando tu perfil…"}</Text>
+          {sync === "failed" && <SecondaryButton label="Reintentar" onPress={() => setRetry(n => n + 1)} />}
+          {sync !== "saving" && <SecondaryButton label="Cerrar sesión" onPress={() => void supabase?.auth.signOut({ scope: "local" })} />}
+        </View> : <WelcomeScreen visible={visible} name={name} setName={setName} headline={headline} setHeadline={setHeadline}
           activeRole={activeRole} setActiveRole={setActiveRole} onContinue={finishOnboarding} />
       ) : screen === "interview" ? (
         <WorkerInterviewScreen onDeleted={() => { setProfile(current => ({ ...current, headline: headline.trim() || "Perfil profesional", bio: "", location: "", skills: [] })); setScreen("welcome"); }} onFinish={confirmInterview} onExit={() => setScreen("welcome")} />
@@ -194,6 +235,7 @@ export function AppRoot() {
             {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
+            {screen === "profile" && <SecondaryButton label="Editar datos o agregar rol" onPress={() => navigate("welcome")} />}
             {screen === "profile" && profile.roles.includes("worker") && <SecondaryButton label="Editar entrevista privada" onPress={() => navigate("interview")} />}
             {screen === "profile" && <SecondaryButton label="Cerrar sesión" onPress={async () => {
               try {
@@ -305,10 +347,11 @@ function AuthScreen({ configured, onSignUp, onSignIn, onResend }: {
   </ScrollView>;
 }
 
-function WelcomeScreen(props: { name: string; setName: (value: string) => void; headline: string; setHeadline: (value: string) => void; activeRole: UserRole; setActiveRole: (value: UserRole) => void; onContinue: () => void }) {
+function WelcomeScreen(props: { visible: boolean; name: string; setName: (value: string) => void; headline: string; setHeadline: (value: string) => void; activeRole: UserRole; setActiveRole: (value: UserRole) => void; onContinue: () => void }) {
   return <ScrollView contentContainerStyle={styles.welcome}>
     <Text style={styles.brandLarge}>formalizate</Text><Text style={styles.hero}>Tu experiencia vale. Tu trabajo también.</Text>
     <Text style={styles.body}>Un perfil para mostrar lo que sabés hacer y conectar con oportunidades laborales y trabajos por servicio.</Text>
+    <Text style={styles.helper}>{props.visible ? "Tu perfil es público. Los cambios en nombre, oficio y roles serán visibles." : "Tu perfil es privado. Guardar estos datos no lo publica."}</Text>
     <Field label="¿Cómo te llamás?" value={props.name} onChangeText={props.setName} placeholder="Nombre y apellido" />
     <Field label="¿Cuál es tu oficio o actividad?" value={props.headline} onChangeText={props.setHeadline} placeholder="Ej. Electricista, albañil, diseñador..." />
     <Text style={styles.label}>¿Cómo querés usar Formalizate?</Text>
@@ -320,7 +363,7 @@ function WelcomeScreen(props: { name: string; setName: (value: string) => void; 
       </Pressable>)}
     </View>
     <Text style={styles.helper}>Los roles se pueden combinar y cambiar desde la misma cuenta.</Text>
-    <PrimaryButton label="Continuar con mi perfil" onPress={props.onContinue} />
+    <PrimaryButton label="Guardar y continuar" onPress={props.onContinue} />
     <Text style={styles.disclaimer}>Tu cuenta ya está autenticada. La sincronización del perfil profesional con la base de datos se incorporará en la siguiente etapa.</Text>
   </ScrollView>;
 }
