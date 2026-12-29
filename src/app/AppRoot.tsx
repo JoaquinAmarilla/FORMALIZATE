@@ -195,6 +195,13 @@ export function AppRoot() {
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
             {screen === "profile" && profile.roles.includes("worker") && <SecondaryButton label="Editar entrevista privada" onPress={() => navigate("interview")} />}
+            {screen === "profile" && <SecondaryButton label="Cerrar sesión" onPress={async () => {
+              try {
+                if (!supabase) return;
+                const { error } = await supabase.auth.signOut({ scope: "local" });
+                if (error) throw error;
+              } catch { Alert.alert("No pudimos cerrar la sesión", "Volvé a intentarlo."); }
+            }} />}
             {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
