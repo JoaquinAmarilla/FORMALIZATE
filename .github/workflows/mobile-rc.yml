@@ -1,0 +1,40 @@
+name: Mobile RC
+on:
+  pull_request:
+    branches: [integration/worker-interview-validation]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck && npm run test:interview
+      - run: npx expo export --platform android --output-dir dist/android
+      - run: npx expo export --platform ios --output-dir dist/ios
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build isolated offline interview APK
+        env:
+          EXPO_PUBLIC_INTERVIEW_TEST: '1'
+          NODE_ENV: production
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          grep -F 'com.formalizar.formalizate.test' app/build.gradle
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formalizate-interview-test
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7

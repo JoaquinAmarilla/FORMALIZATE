@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../../../theme";
 import { answerQuestion, cleanList, normalizeAnswers, preview, questionIndex, questions, type Answers } from "../adaptiveInterview";
-import { loadDraft, saveDraft, type Draft } from "../interviewDraft";
+import { deleteDraft, loadDraft, saveDraft, type Draft } from "../interviewDraft";
 
-type Props = { onFinish: (answers: Answers) => void; onExit: () => void };
+type Props = { onDeleted?: () => void; temporary?: boolean; onFinish: (answers: Answers) => void; onExit: () => void };
 
-export function WorkerInterviewScreen({ onFinish, onExit }: Props) {
+export function WorkerInterviewScreen({ onDeleted, onFinish, onExit, temporary = false }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -14,12 +14,27 @@ export function WorkerInterviewScreen({ onFinish, onExit }: Props) {
   const mounted = useRef(false);
   const locked = useRef(false);
 
+  async function remove(current: Draft) {
+    if (!mounted.current || locked.current || temporary) return;
+    locked.current = true;
+    setBusy(true); setError("");
+    try {
+      await deleteDraft(current);
+      if (mounted.current) (onDeleted ?? onExit)();
+    } catch (e) {
+      if (mounted.current) setError(e instanceof Error ? e.message : "No pudimos borrar el borrador.");
+    } finally {
+      locked.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
   async function recover() {
     if (locked.current) return;
     locked.current = true;
     setBusy(true); setError("");
     try {
-      const value = await loadDraft();
+      const value: Draft = temporary ? { owner: "test", revision: null, answers: {}, questionId: "oficio", stage: "interview" } : await loadDraft();
       if (mounted.current) { setDraft(value); setCustom(""); }
     } catch (e) {
       if (mounted.current) setError(e instanceof Error ? e.message : "No pudimos recuperar tu borrador.");
@@ -35,7 +50,7 @@ export function WorkerInterviewScreen({ onFinish, onExit }: Props) {
     locked.current = true;
     setBusy(true); setError("");
     try {
-      const saved = await saveDraft(next);
+      const saved = temporary ? next : await saveDraft(next);
       if (mounted.current) { setDraft(saved); setCustom(""); after?.(saved); }
     } catch (e) {
       if (mounted.current) setError(e instanceof Error ? e.message : "No pudimos guardar tu borrador.");
@@ -78,14 +93,14 @@ export function WorkerInterviewScreen({ onFinish, onExit }: Props) {
 
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <View style={styles.header}>
-      <Text style={styles.eyebrow}>CONOZCAMOS TU EXPERIENCIA</Text>
+      <Text style={styles.eyebrow}>{temporary ? "PRUEBA SIN GUARDADO" : "CONOZCAMOS TU EXPERIENCIA"}</Text>
       {draft && draft.stage === "interview" && <>
         <Text style={styles.stepText}>Pregunta {i + 1} de {qs.length}</Text>
         <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: `${progress}%` }]} />
         </View>
       </>}
-      {button(draft ? "Guardar y salir" : "Salir", () => draft ? void persist(draft, onExit) : onExit())}
+      {button(temporary ? "Descartar y salir" : draft ? "Guardar y salir" : "Salir", () => draft ? void persist(draft, onExit) : onExit())}
     </View>
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       {error !== "" && <>
@@ -119,10 +134,15 @@ export function WorkerInterviewScreen({ onFinish, onExit }: Props) {
             {button("Agregar", () => { change(cleanList([...selected, custom])); setCustom(""); }, false, busy || !custom.trim() || selected.length >= 30)}
           </>}
         </>}
-        {button(busy ? "Guardando…" : i === qs.length - 1 ? "Revisar mis respuestas" : "Continuar", () => move(1), true, busy || (q.kind === "multi" && !!custom.trim()))}
+        {button(busy ? (temporary ? "Continuando…" : "Guardando…") : i === qs.length - 1 ? "Revisar mis respuestas" : "Continuar", () => move(1), true, busy || (q.kind === "multi" && !!custom.trim()))}
         {button("Omitir", () => move(1, true))}
         {i > 0 && button("Anterior", () => move(-1))}
       </>}
+      {!temporary && draft && draft.revision !== null && button("Borrar entrevista privada", () =>
+        Alert.alert("¿Borrar la entrevista?", "Se eliminarán tus respuestas guardadas y los cambios de esta pantalla. Tu cuenta seguirá activa.", [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Borrar", style: "destructive", onPress: () => void remove(draft) }
+        ]))}
     </ScrollView>
   </KeyboardAvoidingView>;
 }

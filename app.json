@@ -1,13 +1,25 @@
 {
   "expo": {
     "name": "Formalizate",
-    "slug": "formalizate",
-    "version": "0.1.0",
+    "slug": "joaquin-a",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-secure-store"
     ],
-    "scheme": "formalizate"
+    "scheme": "formalizate",
+    "owner": "formalizar",
+    "extra": {
+      "eas": {
+        "projectId": "bb2a7724-5fc7-49d2-8ad5-812f2ce5d39a"
+      }
+    },
+    "android": {
+      "package": "com.formalizar.formalizate"
+    },
+    "ios": {
+      "bundleIdentifier": "com.formalizar.formalizate"
+    }
   }
 }

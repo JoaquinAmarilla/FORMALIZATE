@@ -5,7 +5,6 @@ import {
   Alert, Linking, Pressable, ScrollView, StatusBar, StyleSheet,
   Text, TextInput, View
 } from "react-native";
-import { demoCandidates, demoOpportunities, demoProfile } from "../data/demoData";
 import type { ActivityPost, Opportunity, OpportunityType, ProfessionalProfile, UserRole } from "../domain/types";
 import { WorkerInterviewScreen } from "../features/onboarding/components/WorkerInterviewScreen";
 import { preview, type Answers } from "../features/onboarding/adaptiveInterview";
@@ -29,10 +28,10 @@ export function AppRoot() {
   const handledAuthUrl = useRef<string | null>(null);
   const authenticatedUser = useRef<string | null>(null);
   const incomingUrl = ExpoLinking.useURL();
-  const [profile, setProfile] = useState<ProfessionalProfile>(demoProfile);
+  const [profile, setProfile] = useState<ProfessionalProfile>({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
   const [filter, setFilter] = useState<OpportunityFilter>("all");
-  const [opportunities, setOpportunities] = useState<Opportunity[]>(demoOpportunities);
+  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [applications, setApplications] = useState<string[]>([]);
   const [candidateSearch, setCandidateSearch] = useState("");
   const [name, setName] = useState("");
@@ -49,7 +48,7 @@ export function AppRoot() {
 
   function resetAccountState() {
     setProfile({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
-    setActiveRole("worker"); setFilter("all"); setOpportunities(demoOpportunities);
+    setActiveRole("worker"); setFilter("all"); setOpportunities([]);
     setApplications([]); setCandidateSearch(""); setName(""); setHeadline(""); setPostText("");
     setOpportunityType("employment"); setOpportunityTitle(""); setOpportunityDescription("");
     setOpportunityLocation(""); setOpportunitySkills(""); setPeopleNeeded("1");
@@ -139,7 +138,7 @@ export function AppRoot() {
     setOpportunities(current => [item, ...current]);
     setOpportunityTitle(""); setOpportunityDescription(""); setOpportunityLocation("");
     setOpportunitySkills(""); setPublicPrice(""); setScreen("opportunities");
-    Alert.alert("Publicación creada", "La publicación se agregó a esta demostración local.");
+    Alert.alert("Vista previa creada", "Solo vos podés verla durante esta sesión.");
   };
 
   const toggleReference = (referenceId: string) => {
@@ -155,6 +154,7 @@ export function AppRoot() {
 
   const openWhatsApp = async (phone: string, message: string) => {
     const digits = phone.replace(/\D/g, "");
+    if (!digits) { Alert.alert("Esta publicación no tiene teléfono de contacto."); return; }
     const url = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
     try { await Linking.openURL(url); }
     catch { Alert.alert("No se pudo abrir WhatsApp", "Podés comunicarte por teléfono con la persona que publicó la oportunidad."); }
@@ -163,7 +163,7 @@ export function AppRoot() {
   const applyToOpportunity = (opportunityId: string) => {
     if (applications.includes(opportunityId)) return;
     setApplications(current => [...current, opportunityId]);
-    Alert.alert("Postulación registrada", "Tu interés quedó registrado en esta demostración local.");
+    Alert.alert("Interés guardado", "Solo se guarda en esta sesión. El empleador no recibió una postulación.");
   };
 
   const activateRole = (role: UserRole) => {
@@ -182,7 +182,7 @@ export function AppRoot() {
         <WelcomeScreen name={name} setName={setName} headline={headline} setHeadline={setHeadline}
           activeRole={activeRole} setActiveRole={setActiveRole} onContinue={finishOnboarding} />
       ) : screen === "interview" ? (
-        <WorkerInterviewScreen onFinish={confirmInterview} onExit={() => setScreen("welcome")} />
+        <WorkerInterviewScreen onDeleted={() => { setProfile(current => ({ ...current, headline: headline.trim() || "Perfil profesional", bio: "", location: "", skills: [] })); setScreen("welcome"); }} onFinish={confirmInterview} onExit={() => setScreen("welcome")} />
       ) : (
         <>
           <View style={styles.topBar}>
@@ -195,6 +195,13 @@ export function AppRoot() {
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
             {screen === "profile" && profile.roles.includes("worker") && <SecondaryButton label="Editar entrevista privada" onPress={() => navigate("interview")} />}
+            {screen === "profile" && <SecondaryButton label="Cerrar sesión" onPress={async () => {
+              try {
+                if (!supabase) return;
+                const { error } = await supabase.auth.signOut({ scope: "local" });
+                if (error) throw error;
+              } catch { Alert.alert("No pudimos cerrar la sesión", "Volvé a intentarlo."); }
+            }} />}
             {screen === "profile" && <ProfileScreen profile={profile} onReferences={() => navigate("references")} onActivity={() => navigate("activity")} onRoleChange={activateRole} />}
             {screen === "publish" && <PublishScreen type={opportunityType} setType={setOpportunityType} title={opportunityTitle} setTitle={setOpportunityTitle}
               description={opportunityDescription} setDescription={setOpportunityDescription} location={opportunityLocation} setLocation={setOpportunityLocation}
@@ -326,6 +333,7 @@ function HomeScreen({ profile, opportunities, applications, onNavigate }: { prof
       <Text style={styles.highlightMeta}>{profile.skills.length} habilidades · {profile.experiences.length} experiencias · {profile.references.filter(item => item.status === "accepted" && item.publicProfileAccepted).length} referencias públicas</Text>
       <PrimaryButton label="Ver mi perfil" onPress={() => onNavigate("profile")} /></View>
     <SectionHeading title="Oportunidades recientes" action="Ver todas" onAction={() => onNavigate("opportunities")} />
+    {opportunities.length === 0 && <EmptyState text="Todavía no hay oportunidades disponibles." />}
     {opportunities.slice(0, 2).map(item => <OpportunityCard key={item.id} opportunity={item} compact />)}
     <SectionHeading title="Mis postulaciones" action="Ver estado" onAction={() => onNavigate("applications")} />
     <Text style={styles.body}>Tenés {applications.length} postulaciones registradas en esta sesión.</Text>
@@ -342,8 +350,8 @@ function OpportunitiesScreen({ opportunities, filter, setFilter, applications, o
     {opportunities.map(item => <View key={item.id}><OpportunityCard opportunity={item} />
       {item.type === "employment"
         ? applications.includes(item.id)
-          ? <Text style={styles.status}>Postulación enviada</Text>
-          : <SecondaryButton label="Postularme" onPress={() => onApply(item.id)} />
+          ? <Text style={styles.status}>Interés guardado solo en esta sesión</Text>
+          : <SecondaryButton label="Guardar interés en esta sesión" onPress={() => onApply(item.id)} />
         : <SecondaryButton label="Consultar por WhatsApp" onPress={() => onContact(item.contactPhone, `Hola, vi tu publicación "${item.title}" en Formalizate y quisiera obtener más información.`)} />}
     </View>)}
     {opportunities.length === 0 && <EmptyState text="Todavía no hay publicaciones en esta categoría." />}
@@ -354,9 +362,9 @@ function OpportunitiesScreen({ opportunities, filter, setFilter, applications, o
 
 
 
-function DirectoryScreen({ query, setQuery, onContact }: { query: string; setQuery: (value: string) => void; onContact: (phone: string, message: string) => void }) {
+function DirectoryScreen({ query, setQuery, onContact, profiles = [] }: { profiles?: ProfessionalProfile[]; query: string; setQuery: (value: string) => void; onContact: (phone: string, message: string) => void }) {
   const normalized = query.trim().toLocaleLowerCase();
-  const candidates = demoCandidates.filter(candidate =>
+  const candidates = profiles.filter(candidate =>
     [candidate.fullName, candidate.headline, candidate.location, ...candidate.skills.map(skill => skill.name)]
       .some(value => value.toLocaleLowerCase().includes(normalized))
   );
@@ -389,7 +397,7 @@ function ApplicationsScreen({ applications, opportunities }: { applications: str
     {applied.length === 0
       ? <EmptyState text="Todavía no te postulaste a ninguna búsqueda de empleo." />
       : applied.map(item => <View key={item.id} style={styles.card}>
-          <Text style={styles.tag}>POSTULACIÓN ENVIADA</Text>
+          <Text style={styles.tag}>SIN ENVIAR · SOLO EN ESTA SESIÓN</Text>
           <Text style={styles.cardTitle}>{item.title}</Text>
           <Text style={styles.muted}>{item.publisher} · {item.location}</Text>
           <Text style={styles.body}>{item.description}</Text>
@@ -443,7 +451,7 @@ function PublishScreen(props: { type: OpportunityType; setType: (value: Opportun
       <Choice label="Presupuesto personalizado" description="Coordinar precio según el trabajo." selected={props.priceMode === "quote"} onPress={() => props.setPriceMode("quote")} />
       <Choice label="Precio público" description="Mostrar un precio orientativo." selected={props.priceMode === "public"} onPress={() => props.setPriceMode("public")} /></View>
       {props.priceMode === "public" && <Field label="Precio publicado" value={props.publicPrice} onChangeText={props.setPublicPrice} placeholder="Ej. $150.000" />}</>}
-    <PrimaryButton label="Publicar" onPress={props.onSubmit} /><SecondaryButton label="Cancelar" onPress={props.onCancel} />
+    <PrimaryButton label="Crear vista previa local" onPress={props.onSubmit} /><SecondaryButton label="Cancelar" onPress={props.onCancel} />
     <Text style={styles.helper}>El contacto inicial se realiza por teléfono o WhatsApp. El chat interno no forma parte de esta versión.</Text>
   </Section>;
 }
