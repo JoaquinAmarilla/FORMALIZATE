@@ -38,7 +38,11 @@ export function AppRoot() {
   const [profile, setProfile] = useState<ProfessionalProfile>({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
   const [activeRole, setActiveRole] = useState<UserRole>("worker");
   const [filter, setFilter] = useState<OpportunityFilter>("all");
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [published, setPublished] = useState<Opportunity[]>([]);
+  const [opportunityState, setOpportunityState] = useState<"loading" | "ready" | "error">("loading");
+  const [opportunityRetry, setOpportunityRetry] = useState(0);
+  const [localPreviews, setOpportunities] = useState<Opportunity[]>([]);
+  const opportunities = useMemo(() => [...localPreviews, ...published], [localPreviews, published]);
   const [applications, setApplications] = useState<string[]>([]);
   const [candidateSearch, setCandidateSearch] = useState("");
   const [name, setName] = useState("");
@@ -55,7 +59,7 @@ export function AppRoot() {
 
   function resetAccountState() {
     setProfile({ id: "", fullName: "", headline: "", roles: [], bio: "", location: "", phone: "", experiences: [], skills: [], activity: [], references: [] });
-    setActiveRole("worker"); setFilter("all"); setOpportunities([]);
+    setActiveRole("worker"); setFilter("all"); setOpportunities([]); setPublished([]); setOpportunityState("loading");
     setApplications([]); setCandidateSearch(""); setName(""); setHeadline(""); setPostText("");
     setOpportunityType("employment"); setOpportunityTitle(""); setOpportunityDescription("");
     setOpportunityLocation(""); setOpportunitySkills(""); setPeopleNeeded("1");
@@ -110,6 +114,36 @@ export function AppRoot() {
       Alert.alert("No pudimos verificar el correo", error instanceof Error ? error.message : "Solicitá un nuevo enlace de verificación.");
     });
   }, [incomingUrl]);
+
+  useEffect(() => {
+    if (!owner || !supabase) return;
+    let active = true;
+    const currentEpoch = epoch.current;
+    const client = supabase;
+    setOpportunityState("loading");
+    setPublished([]);
+    async function load() {
+      try {
+        const { data, error } = await client.from("opportunities")
+          .select("id,type,title,description,location,skills,people_needed,price_mode,public_price,contact_phone")
+          .eq("status", "published").order("created_at", { ascending: false }).limit(100);
+        if (error) throw error;
+        if (!active || epoch.current !== currentEpoch) return;
+        setPublished((data ?? []).map(row => ({
+          id: row.id, type: row.type, title: row.title, description: row.description,
+          location: row.location, skills: row.skills ?? [], peopleNeeded: row.people_needed,
+          publisher: "Contratante", contactPhone: row.contact_phone ?? "",
+          ...(row.price_mode === "public" || row.price_mode === "quote" ? { priceMode: row.price_mode } : {}),
+          ...(row.public_price ? { publicPrice: row.public_price } : {})
+        })));
+        setOpportunityState("ready");
+      } catch {
+        if (active && epoch.current === currentEpoch) setOpportunityState("error");
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [owner, opportunityRetry]);
 
   const filteredOpportunities = useMemo(
     () => opportunities.filter(item => filter === "all" || item.type === filter),
@@ -231,8 +265,9 @@ export function AppRoot() {
             <Pressable style={styles.rolePill} onPress={() => navigate("profile")}><Text style={styles.rolePillText}>{roleLabels[activeRole]}</Text></Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            {screen === "home" && <HomeScreen profile={profile} opportunities={opportunities} applications={applications} onNavigate={navigate} />}
-            {screen === "opportunities" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
+            {screen === "home" && opportunityState === "ready" && <HomeScreen profile={profile} opportunities={opportunities} applications={applications} onNavigate={navigate} />}
+            {(screen === "opportunities" || screen === "home") && opportunityState !== "ready" && <View><Text style={styles.body}>{opportunityState === "loading" ? "Cargando oportunidades…" : "No pudimos cargar las oportunidades."}</Text>{opportunityState === "error" && <SecondaryButton label="Reintentar" onPress={() => setOpportunityRetry(n => n + 1)} />}</View>}
+            {screen === "opportunities" && opportunityState === "ready" && <OpportunitiesScreen opportunities={filteredOpportunities} filter={filter} setFilter={setFilter} applications={applications} onApply={applyToOpportunity} onContact={openWhatsApp} onPublish={() => navigate("publish")} />}
             {screen === "applications" && <ApplicationsScreen applications={applications} opportunities={opportunities} />}
             {screen === "directory" && <DirectoryScreen query={candidateSearch} setQuery={setCandidateSearch} onContact={openWhatsApp} />}
             {screen === "profile" && <SecondaryButton label="Editar datos o agregar rol" onPress={() => navigate("welcome")} />}
